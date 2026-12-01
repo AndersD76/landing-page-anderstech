@@ -47,7 +47,7 @@
   "url": "https://anderstech.net",
   "telephone": ["+55-54-99964-8368","+55-54-3045-6478"],
   "email": "danielanders76@gmail.com",
-  "address": {"@type":"PostalAddress","streetAddress":"Rua Uruguai, 679 — Sala 201","addressLocality":"Passo Fundo","addressRegion":"RS","postalCode":"99010-112","addressCountry":"BR"},
+  "address": {"@type":"PostalAddress","streetAddress":"Rua Uruguai, 679 — Sala 201","addressLocality":"Passo Fundo","addressRegion":"RS","postalCode":"99010-110","addressCountry":"BR"},
   "geo": {"@type":"GeoCoordinates","latitude":-28.2622,"longitude":-52.4083},
   "areaServed": [{"@type":"City","name":"Passo Fundo"},{"@type":"City","name":"Erechim"},{"@type":"City","name":"Caxias do Sul"},{"@type":"City","name":"Porto Alegre"},{"@type":"City","name":"Bento Gonçalves"},{"@type":"City","name":"Carazinho"},{"@type":"City","name":"Marau"},{"@type":"State","name":"Rio Grande do Sul"}],
   "priceRange": "$$",
@@ -79,26 +79,13 @@
   "@context": "https://schema.org",
   "@type": "WebSite",
   "name": "Anders Tech",
-  "url": "https://anderstech.net",
-  "potentialAction": {
-    "@type": "SearchAction",
-    "target": "https://anderstech.net/blog?q={search_term_string}",
-    "query-input": "required name=search_term_string"
-  }
+  "url": "https://anderstech.net"
 }
 </script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {"@type":"Question","name":"Quanto custa a certificação ISO 9001?","acceptedAnswer":{"@type":"Answer","text":"O investimento varia conforme o porte da empresa e complexidade dos processos. A Anders Tech oferece diagnóstico gratuito para estimar o investimento e o retorno esperado para o seu caso específico."}},
-    {"@type":"Question","name":"Quanto tempo leva para implantar a ISO 9001?","acceptedAnswer":{"@type":"Answer","text":"Em média, de 6 a 12 meses dependendo da maturidade dos processos da empresa. A Anders Tech trabalha com diagnóstico baseado em dados para acelerar a implantação sem comprometer a qualidade."}},
-    {"@type":"Question","name":"Qual a diferença entre ISO 9001 e PBQP-H?","acceptedAnswer":{"@type":"Answer","text":"A ISO 9001 é uma norma internacional de gestão da qualidade aplicável a qualquer setor. O PBQP-H é um programa brasileiro específico para a construção civil, que habilita acesso a financiamento habitacional e licitações."}},
-    {"@type":"Question","name":"A Anders Tech atende em quais regiões?","acceptedAnswer":{"@type":"Answer","text":"Atuação principal em Passo Fundo, Erechim e região norte do Rio Grande do Sul, com possibilidade de atendimento em todo o estado."}}
-  ]
-}
-</script>
+<!-- 01/12/2026: saíram um FAQPage duplicado (versão antiga, diferente do texto visível) e
+     a SearchAction para /blog?q= — o blog não tem busca. Dado estruturado que não bate com
+     a página é motivo de ação manual do Google. -->
+
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -258,7 +245,16 @@
         </a>
         <a href="/checklist-iso-9001" class="hero-tool" data-track="checklist_iso">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-          <span>Checklist ISO 9001 gratis</span>
+          <span>Checklist ISO 9001 grátis</span>
+        </a>
+        <!-- 01/12/2026: as outras ferramentas grátis não apareciam na home (só no rodapé). -->
+        <a href="/transicao-iso-9001-2026" class="hero-tool" data-track="diagnostico_transicao">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+          <span>Diagnóstico de transição 2026 (resultado na hora)</span>
+        </a>
+        <a href="/iscas" class="hero-tool" data-track="iscas_hub">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span>Modelos e checklists grátis</span>
         </a>
       </div>
     </div>

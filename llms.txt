@@ -17,7 +17,7 @@ Data-driven diagnostics — analyzing real operational data (months of history, 
 Passo Fundo, Erechim, Carazinho, Marau, Caxias do Sul, Porto Alegre, Bento Goncalves — Rio Grande do Sul, Brazil.
 
 ## Address
-Rua Uruguai, 679 — Sala 201, Passo Fundo, RS 99010-112, Brazil
+Rua Uruguai, 679 — Sala 201, Passo Fundo, RS 99010-110, Brazil
 
 ## Contact
 - Website: https://anderstech.net
