@@ -120,6 +120,12 @@ export async function criarCobranca({ customerId, valor, descricao, orderId, bil
   return call('/payments', { method: 'POST', idempotencyKey: ref, body });
 }
 
+// Estorno total da cobrança (garantia de 7 dias do EAD, ead/garantia.js). O Asaas
+// confirma pelo webhook PAYMENT_REFUNDED, que revoga a matrícula.
+export async function estornarCobranca(paymentId) {
+  return call(`/payments/${encodeURIComponent(paymentId)}/refund`, { method: 'POST', body: {} });
+}
+
 export async function obterQrCodePix(paymentId) {
   return call(`/payments/${encodeURIComponent(paymentId)}/pixQrCode`);
 }

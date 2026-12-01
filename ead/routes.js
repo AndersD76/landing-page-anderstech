@@ -32,7 +32,8 @@ const router = Router();
 // Launch promotion — data parametrizada em promo.js (env EAD_PROMO_FIM)
 // ═══════════════════════════════════════════════════════════════════
 import { PROMO, promoAtiva } from '../promo.js';
-import { renderGrade, renderDetalhe, injetar, schemaCursos } from './render.js';
+import { renderGrade, renderDetalhe, injetar, schemaCursos, renderAulaGratis, cssDaAula, faqCursoJsonLd } from './render.js';
+import { podeReembolsar } from './garantia.js';
 
 // ═══════════════════════════════════════════════════════════════════
 // Database initialization
@@ -1172,14 +1173,38 @@ router.get('/ead/api/my-orders', requireEadAuth, async (req, res) => {
   try {
     const userId = req.session.eadUser.id;
     const orders = await sql`
-      SELECT o.id, o.valor, o.metodo, o.status, o.created_at, o.paid_at, c.titulo AS curso
+      SELECT o.id, o.valor, o.metodo, o.status, o.created_at, o.paid_at, o.asaas_payment_id, c.titulo AS curso
       FROM ead_orders o JOIN ead_courses c ON c.id = o.course_id
       WHERE o.user_id = ${userId} ORDER BY o.created_at DESC LIMIT 100
     `;
-    res.json(orders);
+    // Garantia de 7 dias (ead/garantia.js): o id da cobrança no Asaas não sai daqui.
+    res.json(orders.map(({ asaas_payment_id, ...o }) => {
+      const g = podeReembolsar({ ...o, asaas_payment_id });
+      return { ...o, reembolsavel: g.ok, garantia_ate: g.ok ? g.limite.toISOString() : null };
+    }));
   } catch (err) {
     console.error('EAD my-orders error:', err);
     res.status(500).json({ error: 'Erro ao buscar pedidos' });
+  }
+});
+
+// Garantia de 7 dias (ead/garantia.js): o aluno pede, o estorno sai pelo Asaas e o webhook
+// PAYMENT_REFUNDED revoga a matrícula. Nada passa pelo Daniel.
+router.post('/ead/api/order/:id/reembolso', requireEadAuth, async (req, res) => {
+  if (!sql) return res.status(503).json({ error: 'Serviço temporariamente indisponível' });
+  try {
+    const userId = req.session.eadUser.id;
+    const rows = await sql`SELECT id, status, valor, paid_at, asaas_payment_id FROM ead_orders
+                            WHERE id = ${parseInt(req.params.id, 10) || 0} AND user_id = ${userId}`;
+    if (!rows.length) return res.status(404).json({ error: 'Pedido não encontrado' });
+    const g = podeReembolsar(rows[0]);
+    if (!g.ok) return res.status(400).json({ error: g.motivo });
+    if (!asaas.asaasConfigurado()) return res.status(503).json({ error: 'Reembolso indisponível agora. Tente de novo em alguns minutos.' });
+    await asaas.estornarCobranca(rows[0].asaas_payment_id);
+    res.json({ ok: true, mensagem: 'Reembolso solicitado. O valor volta pelo mesmo meio de pagamento e o acesso ao curso é encerrado.' });
+  } catch (err) {
+    console.error('EAD reembolso error:', err.message);
+    res.status(502).json({ error: 'Não foi possível pedir o reembolso agora. Tente de novo em alguns minutos.' });
   }
 });
 
@@ -1315,6 +1340,25 @@ router.get('/ead/cursos', async (req, res) => {
 // canonical, sem Open Graph e sem conteudo no HTML — tudo vinha por JS. Sao as
 // paginas de produto: agora as tags saem prontas do servidor, com preco no
 // schema Course/Offer (elegivel a rich result agora que o curso e pago).
+// 1ª aula aberta, sem cadastro (ead/render.js, 01/12/2026): ninguém provava antes de comprar.
+let cssAulaCache = null;
+router.get('/ead/curso/:slug/aula-gratis', async (req, res) => {
+  if (!sql || !/^[a-z0-9-]{2,80}$/.test(req.params.slug)) return res.redirect('/ead/cursos');
+  try {
+    const cursos = await sql`SELECT * FROM ead_courses WHERE slug = ${req.params.slug} AND ativo = true`;
+    if (!cursos.length) return res.status(404).type('html').send(injectShared(readFileSync(join(dirname(__dirname), 'pages', '404.html'), 'utf8'), req.path));
+    const aulas = await sql`SELECT l.titulo, l.duracao, l.conteudo FROM ead_lessons l JOIN ead_modules m ON m.id = l.module_id
+                             WHERE m.course_id = ${cursos[0].id} ORDER BY m.ordem, l.ordem`;
+    if (!aulas.length) return res.redirect('/ead/curso/' + req.params.slug);
+    if (!cssAulaCache) cssAulaCache = cssDaAula(readFileSync(join(__dirname, 'pages', 'player.html'), 'utf8'));
+    res.set('Cache-Control', 'public, max-age=300').type('html')
+      .send(injectShared(renderAulaGratis(cursos[0], aulas[0], aulas.length, cssAulaCache, APP_URL), req.path));
+  } catch (err) {
+    console.error('EAD aula grátis error:', err.message);
+    res.redirect('/ead/curso/' + req.params.slug);
+  }
+});
+
 router.get('/ead/curso/:slug', async (req, res) => {
   try {
     const filePath = join(__dirname, 'pages', 'curso-detail.html');
@@ -1365,7 +1409,8 @@ router.get('/ead/curso/:slug', async (req, res) => {
           + `<meta property="og:url" content="${url}">`
           + `<meta property="og:image" content="${APP_URL}/assets/og-image.png">`
           + '<meta name="twitter:card" content="summary_large_image">'
-          + `<script type="application/ld+json">${JSON.stringify(schema)}</script>`;
+          + `<script type="application/ld+json">${JSON.stringify(schema)}</script>`
+          + (promoAtiva() ? '' : `<script type="application/ld+json">${faqCursoJsonLd()}</script>`);
 
         html = html.replace(/<title>[^<]*<\/title>/, `<title>${e(titulo)}</title>`)
                    .replace('</head>', head + '</head>');

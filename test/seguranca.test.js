@@ -92,7 +92,7 @@ const SESSAO = [
   ['GET', '/ead/api/me'], ['GET', '/ead/api/my-courses'], ['GET', '/ead/api/player/x'], ['GET', '/ead/api/lesson/1'],
   ['POST', '/ead/api/lesson/1/complete'], ['GET', '/ead/api/order/1/status'], ['GET', '/ead/api/my-orders'],
   ['POST', '/ead/api/checkout'], ['POST', '/ead/api/cupom'], ['PUT', '/ead/api/lesson/1/nota'], ['GET', '/ead/api/lesson/1/notas'],
-  ['GET', '/ead/api/template/1'], ['POST', '/ead/api/quiz/x/submit'],
+  ['GET', '/ead/api/template/1'], ['POST', '/ead/api/quiz/x/submit'], ['POST', '/ead/api/order/1/reembolso'],
 ];
 
 test('área logada: sem sessão nada passa (401/403/302 antes do banco)', async () => {

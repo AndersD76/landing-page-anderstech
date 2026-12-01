@@ -66,6 +66,12 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
   <div class="courses-list" id="coursesList">
     <div class="loading">Carregando...</div>
   </div>
+  <!-- Garantia de 7 dias (ead/garantia.js): o reembolso é pedido aqui, sem passar pelo Daniel. -->
+  <div id="pedidosBox" style="display:none;margin-top:40px">
+    <h2 style="font-size:20px;margin-bottom:6px">Meus pedidos</h2>
+    <p style="color:var(--mute);font-size:14px;margin-bottom:14px">Garantia de 7 dias: dentro do prazo, o reembolso é pedido aqui e o valor volta pelo mesmo meio de pagamento.</p>
+    <div id="pedidosList"></div>
+  </div>
 </div>
 
 <footer class="ead-footer">
@@ -115,6 +121,30 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
         +actions+'</div>';
     }).join('');
   }).catch(function(){document.getElementById('coursesList').innerHTML='<div class="loading">Erro ao carregar.</div>'});
+
+  var ROT={aprovado:'pago',pendente:'aguardando pagamento',vencido:'vencido',reembolsado:'reembolsado',estornado:'estornado',cancelado:'cancelado'};
+  function carregarPedidos(){
+    fetch(API+'/my-orders').then(function(r){return r.json()}).then(function(ps){
+      if(!ps||!ps.length)return;
+      document.getElementById('pedidosBox').style.display='block';
+      document.getElementById('pedidosList').innerHTML=ps.map(function(p){
+        var dt=new Date(p.paid_at||p.created_at).toLocaleDateString('pt-BR');
+        var acao=p.reembolsavel?'<button class="btn-continue" data-reembolso="'+p.id+'" style="background:#fff;color:var(--navy);border:1px solid var(--navy);cursor:pointer">Pedir reembolso (até '+new Date(p.garantia_ate).toLocaleDateString('pt-BR')+')</button>':'';
+        return '<div class="course-item"><div><h2 style="font-size:16px">'+esc(p.curso)+'</h2><div class="meta">'+dt+' &middot; R$ '+Number(p.valor).toFixed(2).replace('.',',')+' &middot; '+esc(ROT[p.status]||p.status)+'</div></div>'+acao+'</div>';
+      }).join('');
+    }).catch(function(){});
+  }
+  carregarPedidos();
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('[data-reembolso]');
+    if(!b)return;
+    if(!confirm('Pedir o reembolso deste curso? O valor volta pelo mesmo meio de pagamento e o acesso ao curso é encerrado.'))return;
+    b.disabled=true;b.textContent='Pedindo...';
+    fetch(API+'/order/'+b.getAttribute('data-reembolso')+'/reembolso',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+      .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
+      .then(function(x){alert(x.ok?x.d.mensagem:(x.d.error||'Não foi possível pedir o reembolso.'));carregarPedidos()})
+      .catch(function(){alert('Não foi possível pedir o reembolso agora.');b.disabled=false});
+  });
 })();
 </script>
 </body>
