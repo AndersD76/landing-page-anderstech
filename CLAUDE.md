@@ -96,6 +96,20 @@ npm run seed
   nasce em `config/email.js` (recusa vira exceção com `[email]` no log) e um teste barra
   `new Resend(` fora dele. Mexeu no DNS? Confira `resend._domainkey`, `send` (TXT e MX) e que o
   MX da raiz aponta só para a Hostinger (`mx1`/`mx2`; o MX do Google foi removido).
+- **Nada vai para o e-mail do Daniel** (decisão de 01/12/2026): aviso de lead, de parceiro, de
+  venda/estorno da consultoria, alertas e resumo semanal passam por `avisoDonoAtivo()`
+  (`config/email.js`) e ficam desligados; religar só com `AVISOS_DONO_EMAIL=true`. Um teste barra
+  envio novo ao dono fora do interruptor. O que depende dele aparece no **painel de crescimento**:
+  `/admin/crescimento` com `X-Admin-Key = ADMIN_API_KEY` (chave de serviço no Railway) vem montado
+  no servidor (`growth/painel.js`) e o Prospecta mostra na aba Crescimento. Tarefas e decisões do
+  dono: lista em `growth/tarefas.js`, status na tabela `tarefas_dono`. Mudanças com métrica
+  esperada vão para `seo_anotacoes` (tipo `mudanca`) e aparecem no painel.
+- **Páginas do motor consolidadas** (`organico/consolidacao.js`): variação da mesma busca responde
+  301 para a que ficou, sai do sitemap e do motor de links. O motor já gerou 11 páginas para
+  "quanto custa ISO 9001" — conferir canibalização antes de aprovar página nova.
+- **EAD**: 1ª aula de cada curso aberta em `/ead/curso/<slug>/aula-gratis`; garantia de 7 dias
+  com reembolso pedido pelo aluno em "Meus cursos" (`ead/garantia.js`, estorno direto no Asaas,
+  matrícula revogada pelo webhook).
 - `sendPage()` **memoriza o HTML em `Map`**: mudou HTML/`inject.js`, tem que reiniciar.
 - Arquivos na raiz só são servidos se estiverem na whitelist `ARQUIVOS_PUBLICOS` (server.js).
   Arquivo novo na raiz responde 404 até ser adicionado lá.
