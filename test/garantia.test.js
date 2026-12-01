@@ -46,3 +46,12 @@ test('página do curso: botão da aula grátis, garantia e perguntas frequentes 
   assert.equal(ld['@type'], 'FAQPage');
   assert.ok(ld.mainEntity.length >= 5);
 });
+
+test('o redesenho da página do curso no navegador mantém aula grátis, garantia e FAQ', () => {
+  // O JS de curso-detail.html refaz o conteúdo por cima do HTML do servidor: já apagou
+  // o botão da aula grátis e a FAQ uma vez (01/12/2026).
+  const h = readFileSync(new URL('../ead/pages/curso-detail.html', import.meta.url), 'utf8');
+  assert.match(h, /\/aula-gratis/);
+  assert.match(h, /getElementById\('faqCurso'\)/);
+  assert.match(h, /\[data-garantia\]/);
+});

@@ -67,7 +67,7 @@ export function renderDetalhe(c, modulos = [], promo = false) {
 <div class="price-lg">${moeda(c.preco)}</div>
 <a href="/ead/checkout/${esc(c.slug)}" class="btn-buy btn-buy-lg">Comprar agora</a>
 <p class="cta-card-sub">Pagamento via Pix, cartão ou boleto. Certificado incluso.</p>
-<p class="cta-card-sub">${esc(TEXTO_GARANTIA)}</p>
+<p class="cta-card-sub" data-garantia>${esc(TEXTO_GARANTIA)}</p>
 <p class="cta-card-sub"><a href="/ead/curso/${esc(c.slug)}/aula-gratis">Assistir à 1ª aula grátis, sem cadastro</a></p></div>`;
 
   const ementa = modulos.map((m, i) => {
@@ -120,7 +120,7 @@ const FAQ_CURSO = [
 ];
 
 export function faqCursoHtml() {
-  return `<section class="content-section"><h2>Perguntas frequentes</h2>${FAQ_CURSO.map(([p, r]) =>
+  return `<section class="content-section" id="faqCurso"><h2>Perguntas frequentes</h2>${FAQ_CURSO.map(([p, r]) =>
     `<details style="border:1px solid #e5e7eb;padding:12px 16px;margin-bottom:8px;background:#fff"><summary style="font-weight:600;cursor:pointer">${esc(p)}</summary><p style="margin-top:8px;color:var(--mute);line-height:1.6">${esc(r)}</p></details>`).join('')}</section>`;
 }
 
