@@ -14,7 +14,19 @@ export const horas = (h) => Number(h).toLocaleString('pt-BR', { maximumFractionD
 export const data = (iso) => { const [a, m, d] = String(iso).split('-'); return `${d}/${m}/${a}`; };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const dataExtenso = (iso) => { const [a, m, d] = String(iso).split('-').map(Number); return `${d} de ${MESES[m - 1]} de ${a}`; };
-const ROTULO_TIPO = { consultoria: 'Consultoria', treinamento: 'Treinamento', auditoria: 'Auditoria' };
+const ROTULO_TIPO = { consultoria: 'Consultoria', treinamento: 'Treinamento', auditoria: 'Auditoria', analise: 'Análise técnica' };
+// Textos da capa, do resumo e das etapas nasceram para ISO 9001. Proposta de outro tipo de
+// serviço (ex.: análise técnica de incidente, 24/11/2026) troca pelo objeto "textos" do JSON;
+// sem ele, sai exatamente como antes. O mesmo vale no gerar_docx.py.
+const tx = (d, chave, padrao) => (d.textos && d.textos[chave] != null ? d.textos[chave] : padrao);
+// "{pct:50}" no texto do pagamento vira 50% do total calculado: valor digitado à mão
+// desencontra do total quando as horas mudam (foi o erro de nov/2026 que o gerar.mjs barra).
+export const pctDoTotal = (texto, total) => String(texto).replace(/\{pct:(\d+(?:[.,]\d+)?)\}/g, (_, n) => moeda(Math.round(total * Number(n.replace(',', '.'))) / 100));
+// Seções numeradas na ordem em que aparecem: sem o sistema incluído, investimento vira 04.
+const numSecao = (d, nome) => {
+  const ordem = ['resumo', 'etapas', 'cronograma', ...(d.prismabiz ? ['prisma'] : []), 'investimento', 'contrato'];
+  return String(ordem.indexOf(nome) + 1).padStart(2, '0');
+};
 
 export function calcular(d) {
   const porTipo = {};
@@ -39,16 +51,18 @@ const cab = (num, indice, rotulo, titulo, sub) => `
   </header>`;
 
 function capa(d, c, r) {
-  const meta = [['Proposta nº', d.numero], ['Data', data(d.data)], ['Válida até', data(d.validade)], ['Consultor', d.consultor.nome]];
+  const meta = [['Proposta nº', d.numero], ['Data', data(d.data)], ['Válida até', data(d.validade)], [tx(d, 'rotuloConsultorCapa', 'Consultor'), d.consultor.nome]];
+  const [t1, t2, t3] = tx(d, 'capaTitulo', ['Implantação da', d.norma, `na ${cliente(d)}`]);
+  const sub = tx(d, 'capaSub', { antes: `${d.titulo} para a `, depois: ', da preparação da equipe até a auditoria de certificação.' });
   return `
 <section class="capa">
   <div class="capa-bg"><i class="g1"></i><i class="grid"></i><i class="dmd-big"></i></div>
   <div class="bp"><i class="tk tl"></i><i class="tk tr"></i><i class="tk bl"></i><i class="tk br"></i></div>
   <img class="capa-logo" src="${r.logoBranco}" alt="Anders Tech">
   <div class="capa-copy">
-    <div class="hero-meta">${tag('Proposta de consultoria', 'light')}<span class="mrow">${esc(d.norma)}</span><span class="mrow">${esc(cidadeMono(d))}</span></div>
-    <h1><span class="blk">Implantação da</span><em class="blk">${esc(d.norma)}</em><span class="blk red">na ${esc(cliente(d))}</span></h1>
-    <p class="hero-sub">${esc(d.titulo)} para a <b>${esc(d.contratante.razaoSocial)}</b>, da preparação da equipe até a auditoria de certificação.</p>
+    <div class="hero-meta">${tag(tx(d, 'etiquetaCapa', 'Proposta de consultoria'), 'light')}<span class="mrow">${esc(d.norma)}</span><span class="mrow">${esc(cidadeMono(d))}</span></div>
+    <h1><span class="blk">${esc(t1)}</span><em class="blk">${esc(t2)}</em><span class="blk red">${esc(t3)}</span></h1>
+    <p class="hero-sub">${esc(sub.antes)}<b>${esc(d.contratante.razaoSocial)}</b>${esc(sub.depois)}</p>
   </div>
   <div class="readout">
     <div class="readout-h"><span>Resumo da proposta</span><span class="dmd"></span></div>
@@ -58,15 +72,15 @@ function capa(d, c, r) {
 }
 
 function resumo(d, c) {
-  const stats = [
-    ['Carga horária', horas(c.totalHoras), 'de trabalho presencial na empresa'],
+  const stats = (tx(d, 'stats', null) || [
+    ['Carga horária', '{horas}', 'de trabalho presencial na empresa'],
     ['Prazo', `${d.resultado.prazoMeses} meses`, 'até a auditoria de certificação'],
-    ['Método', `${d.cronograma.length} etapas`, 'do treinamento à certificação'],
+    ['Método', '{etapas}', 'do treinamento à certificação'],
     ['Sistema', d.prismabiz ? d.prismabiz.nome : '—', 'licença vitalícia incluída'],
-  ];
+  ]).map(([k, v, s]) => [k, String(v).replace('{horas}', horas(c.totalHoras)).replace('{etapas}', `${d.cronograma.length} etapas`), s]);
   return `
 <section class="pg">
-  ${cab('01', 'Resumo', 'O que vocês recebem', `O que a ${cliente(d)} vai receber`)}
+  ${cab('01', 'Resumo', 'O que vocês recebem', tx(d, 'resumoTitulo', `O que a ${cliente(d)} vai receber`))}
   <div class="stats">${stats.map(([k, v, s]) => `<div class="stat">${tag(k, 'muted')}<b>${esc(v)}</b><span>${esc(s)}</span></div>`).join('')}</div>
   <ul class="lista">${(d.entregas || []).map((e) => `<li><span class="dmd"></span><span>${esc(e)}</span></li>`).join('')}</ul>
   ${d.nota ? `<div class="callout"><b>${esc(d.nota.titulo)}</b><p>${esc(d.nota.texto)}</p></div>` : ''}
@@ -76,7 +90,7 @@ function resumo(d, c) {
 function etapas(d) {
   return `
 <section class="pg quebra">
-  ${cab('02', 'Como funciona', 'Do treinamento à certificação', `${d.cronograma.length} etapas, no ritmo da produção`)}
+  ${cab('02', 'Como funciona', tx(d, 'etapasRotulo', 'Do treinamento à certificação'), tx(d, 'etapasTitulo', `${d.cronograma.length} etapas, no ritmo da produção`))}
   <div class="escuro">
     <div class="steps">${d.cronograma.map((f, i) => `
       <article class="step${i === d.cronograma.length - 1 && d.cronograma.length % 2 ? ' wide' : ''}">
@@ -87,7 +101,7 @@ function etapas(d) {
       </article>`).join('')}
     </div>
   </div>
-  <p class="nota-rodape">Encontros presenciais na empresa, com agenda ${esc(d.agenda)} O cronograma detalhado, atividade por atividade, vem a seguir.</p>
+  <p class="nota-rodape">${esc(tx(d, 'notaEtapas', `Encontros presenciais na empresa, com agenda ${d.agenda} O cronograma detalhado, atividade por atividade, vem a seguir.`))}</p>
 </section>`;
 }
 
@@ -109,7 +123,7 @@ function prisma(d) {
   if (!x) return '';
   return `
 <section class="pg quebra">
-  ${cab('04', 'Sistema', 'Incluído na proposta', x.titulo)}
+  ${cab(numSecao(d, 'prisma'), 'Sistema', 'Incluído na proposta', x.titulo)}
   <p class="lead lead-prisma">${esc(x.oQueE)}</p>
   <table class="tb req"><thead><tr><th>Requisito da ISO 9001</th><th>Onde fica no ${esc(x.nome)}</th></tr></thead>
     <tbody>${x.requisitos.map(([r, m]) => `<tr><td>${esc(r)}</td><td>${esc(m)}</td></tr>`).join('')}</tbody></table>
@@ -125,7 +139,7 @@ function investimento(d, c) {
   const p = d.pagamento, av = p.avista, k = d.consultor;
   return `
 <section class="pg quebra">
-  ${cab('05', 'Investimento', 'Valores e pagamento', 'Investimento', `${horas(c.totalHoras)} de trabalho presencial, com o ${d.prismabiz ? d.prismabiz.nome : 'sistema'} incluído.`)}
+  ${cab(numSecao(d, 'investimento'), 'Investimento', 'Valores e pagamento', 'Investimento', tx(d, 'investimentoSub', `${horas(c.totalHoras)} de trabalho presencial, com o ${d.prismabiz ? d.prismabiz.nome : 'sistema'} incluído.`))}
   <table class="tb inv"><thead><tr><th>Descrição</th><th class="n">Valor hora</th><th class="n">Horas</th><th class="n">Valor total</th></tr></thead>
     <tbody>${c.linhas.map((l) => `<tr><td>${esc(l.descricao)}</td><td class="n">${moeda(d.investimento.valorHora)}</td><td class="n">${horas(l.horas)}</td><td class="n">${moeda(l.valor)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total</td><td></td><td class="n">${horas(c.totalHoras)}</td><td class="n">${moeda(c.total)}</td></tr></tfoot></table>
@@ -142,13 +156,31 @@ function investimento(d, c) {
       <div class="por">${moeda(c.avista)}</div>
       <span class="ate">Condição válida até ${data(av.ate)}</span>
     </div>` : ''}
+    ${p.condicao ? `<div class="card op">
+      <div class="op-h"><span class="num">1</span><b>${esc(p.condicao.titulo)}</b></div>
+      <p>${esc(pctDoTotal(p.condicao.texto, c.total))}</p>
+    </div>` : ''}
   </div>
+  ${d.documentacao ? documentacao(d.documentacao) : ''}
   <div class="validade">${tag('Validade', 'muted')}<span>Esta proposta vale até <b>${dataExtenso(d.validade)}</b>.</span></div>
   <div class="card consultor">
     <div class="cons-av">${esc(k.nome.split(' ').map((x) => x[0]).slice(0, 2).join(''))}</div>
-    <div>${tag('Consultor responsável', 'muted')}<b>${esc(k.nome)}</b><p>${esc(k.cargo)}${k.cvUrl ? ` · <a href="${esc(k.cvUrl)}">ver currículo</a>` : ''}</p></div>
+    <div>${tag(tx(d, 'rotuloConsultorCard', 'Consultor responsável'), 'muted')}<b>${esc(k.nome)}</b><p>${esc(k.cargo)}${k.cvUrl ? ` · <a href="${esc(k.cvUrl)}">ver currículo</a>` : ''}</p></div>
   </div>
 </section>`;
+}
+
+// Bloco opcional (24/11/2026): documentos que o contratante costuma pedir, por forma de
+// contratação, para ele dizer quais exige. Sem "documentacao" no JSON, não aparece.
+function documentacao(x) {
+  return `
+  <div class="docs">
+    <h3>${esc(x.titulo)}</h3>
+    ${x.texto ? `<p>${esc(x.texto)}</p>` : ''}
+    ${(x.colunas || []).length ? `<div class="duas">${x.colunas.map((col) => `<div class="card">${tag(col.titulo, 'muted')}
+      <ul class="lista peq">${col.itens.map((i) => `<li><span class="dmd"></span><span>${esc(i)}</span></li>`).join('')}</ul></div>`).join('')}
+    </div>` : ''}
+  </div>`;
 }
 
 function contrato(d) {
@@ -161,7 +193,7 @@ function contrato(d) {
   const assin = (titulo, nome, doc) => `<div class="assin"><i></i>${tag(titulo, 'muted')}<span>${esc(nome || 'Nome:')}</span><span>${esc(doc || 'CPF:')}</span></div>`;
   return `
 <section class="pg quebra contrato">
-  ${cab('06', 'Contrato', 'Prestação de serviços', k.titulo)}
+  ${cab(numSecao(d, 'contrato'), 'Contrato', 'Prestação de serviços', k.titulo)}
   <div class="duas partes">
     ${parte('Contratante', b, [['CNPJ', b.cnpj], ['Endereço', [b.endereco, b.cidade].filter(Boolean).join(', ')], ['Contato', b.contato], ['Telefone', b.telefone], ['E-mail', b.email]])}
     ${parte('Contratado', a, [['CNPJ', a.cnpj], ['Endereço', `${a.endereco}, ${a.cidade}`], ['Consultor', a.consultor], ['Telefone', a.telefone], ['E-mail', a.email]])}
@@ -303,6 +335,13 @@ h1,h2,h3,h4{font-family:var(--ff-display);font-weight:600;line-height:1.04;lette
 .de{font-size:9pt;color:var(--on-navy-soft);margin-top:2mm}
 .por{font-family:var(--ff-display);font-size:28pt;font-weight:600;letter-spacing:-.03em;line-height:1.1;margin:1mm 0 5mm}
 .ate{display:inline-block;font-family:var(--ff-mono);font-size:7pt;letter-spacing:.08em;text-transform:uppercase;background:var(--red);padding:2mm 3.5mm}
+.docs{margin-top:7mm;break-inside:avoid}
+.docs h3{font-size:12pt;margin-bottom:1.5mm}
+.docs > p{font-size:9pt;color:var(--ink-soft);margin-bottom:4mm}
+.docs .card{padding:4.5mm 5mm}
+.lista.peq{margin-top:2.5mm}
+.lista.peq li{font-size:8.4pt;padding:1.4mm 0;gap:3mm;line-height:1.4}
+.lista.peq li .dmd{width:1.6mm;height:1.6mm;margin-top:1.5mm}
 .validade{display:flex;align-items:center;gap:5mm;margin-top:7mm;padding:4mm 5mm;background:var(--paper);font-size:9.6pt}
 .consultor{display:flex;gap:5mm;align-items:center;margin-top:5mm;break-inside:avoid}
 .cons-av{width:14mm;height:14mm;flex:none;display:flex;align-items:center;justify-content:center;background:var(--navy-950);color:#fff;font-family:var(--ff-display);font-weight:700;font-size:12pt;border-bottom:1mm solid var(--red)}
@@ -340,7 +379,7 @@ ${etapas(d)}
 ${cronograma(d, c)}
 ${prisma(d)}
 ${investimento(d, c)}
-${contrato(d)}
+${d.contrato ? contrato(d) : ''}
 </body></html>`;
 }
 

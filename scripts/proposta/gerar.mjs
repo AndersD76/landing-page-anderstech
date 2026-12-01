@@ -39,9 +39,22 @@ export function cnpjValido(cnpj) {
   const d1 = dv(n.slice(0, 12), p1);
   return n.endsWith(`${d1}${dv(n.slice(0, 12) + d1, [6, ...p1])}`);
 }
+export function cpfValido(cpf) {
+  const n = String(cpf).replace(/\D/g, '');
+  if (n.length !== 11 || /^(\d)\1+$/.test(n)) return false;
+  const dv = (b) => { const r = b.split('').reduce((t, x, i) => t + Number(x) * (b.length + 1 - i), 0) % 11; return r < 2 ? 0 : 11 - r; };
+  const d1 = dv(n.slice(0, 9));
+  return n.endsWith(`${d1}${dv(n.slice(0, 9) + d1)}`);
+}
 const erros = [];
 const c = calcular(d);
+// Contratado pode ser pessoa física (24/11/2026: análise técnica cobrada pelo Daniel como PF).
+// Sem "pessoaFisica", vale a regra de sempre: CNPJ obrigatório e válido.
 for (const [quem, p] of [['contratado', d.contratado], ['contratante', d.contratante]]) {
+  if (p.pessoaFisica) {
+    if (p.cpf && !cpfValido(p.cpf)) erros.push(`CPF do ${quem} não passa no dígito verificador: ${p.cpf}`);
+    continue;
+  }
   if (!cnpjValido(p.cnpj)) erros.push(`CNPJ do ${quem} não passa no dígito verificador: ${p.cnpj}`);
 }
 if (d.investimento.totalEsperado != null && Math.abs(c.total - d.investimento.totalEsperado) > 0.009) {

@@ -11,6 +11,7 @@ Requer: pip install python-docx pillow
 """
 import io
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -32,9 +33,26 @@ D, D_MED, D_SEMI = "Space Grotesk", "Space Grotesk Medium", "Space Grotesk SemiB
 B, B_MED, B_SEMI = "Inter", "Inter Medium", "Inter SemiBold"
 M = "Space Mono"
 LARG = 17.0
-TIPOS = {"consultoria": "Consultoria", "treinamento": "Treinamento", "auditoria": "Auditoria"}
+TIPOS = {"consultoria": "Consultoria", "treinamento": "Treinamento", "auditoria": "Auditoria", "analise": "Análise técnica"}
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
 J, R_, C_ = WD_ALIGN_PARAGRAPH.JUSTIFY, WD_ALIGN_PARAGRAPH.RIGHT, WD_ALIGN_PARAGRAPH.CENTER
+
+
+# Textos de ISO 9001 trocáveis pelo objeto "textos" do JSON (igual ao modelo.mjs, 24/11/2026).
+def tx(d, chave, padrao):
+    v = (d.get("textos") or {}).get(chave)
+    return padrao if v is None else v
+
+
+def pct_do_total(texto, total):
+    """"{pct:50}" vira 50% do total calculado (igual ao modelo.mjs): valor à mão desencontra quando as horas mudam."""
+    return re.sub(r"\{pct:(\d+(?:[.,]\d+)?)\}", lambda m: moeda(round(total * float(m.group(1).replace(",", "."))) / 100), str(texto))
+
+
+def num_secao(d, nome):
+    """Seções numeradas na ordem em que aparecem: sem o sistema incluído, investimento vira 04."""
+    ordem = ["resumo", "etapas", "cronograma"] + (["prisma"] if d.get("prismabiz") else []) + ["investimento", "contrato"]
+    return f"{ordem.index(nome) + 1:02d}"
 
 
 def moeda(v):
@@ -341,20 +359,22 @@ def capa(doc, d):
     imagem_atras(p0, fundo_capa_png(), 21.0, 29.7)
     p0.add_run().add_picture(str(RAIZ / "assets" / "logo-horizontal-white-2x.png"), width=Cm(5.0))
     pm = par(doc, "", antes=88, depois=20)
-    etiqueta(pm, "Proposta de consultoria", RED_AC, 7)
+    etiqueta(pm, tx(d, "etiquetaCapa", "Proposta de consultoria"), RED_AC, 7)
     for txt in (d["norma"], d["contratante"]["cidade"].replace("/", " · ")):
         trecho(pm, "      ——  ", 6.8, LINE_NAVY, M)
         trecho(pm, txt, 6.8, ON_MUTE, M, caixa_alta=True, espacado=1)
-    for txt, corx, contorno in (("Implantação da", "FFFFFF", False), (d["norma"], "C8D1E3", True), (f"na {cli}", RED, False)):
+    t1, t2, t3 = tx(d, "capaTitulo", ["Implantação da", d["norma"], f"na {cli}"])
+    for txt, corx, contorno in ((t1, "FFFFFF", False), (t2, "C8D1E3", True), (t3, RED, False)):
         ph = par(doc, "", depois=0)
         ph.paragraph_format.line_spacing = Pt(44)
         trecho(ph, txt, 44, corx, D_MED, espacado=-1.7, contorno=contorno)
     ps = par(doc, "", antes=24, depois=0)
     ps.paragraph_format.line_spacing = Pt(18.5)
     ps.paragraph_format.right_indent = Cm(4.2)
-    trecho(ps, f"{d['titulo']} para a ", 12, ON_SOFT)
+    sub = tx(d, "capaSub", {"antes": f"{d['titulo']} para a ", "depois": ", da preparação da equipe até a auditoria de certificação."})
+    trecho(ps, sub["antes"], 12, ON_SOFT)
     trecho(ps, d["contratante"]["razaoSocial"], 12, "FFFFFF", B_SEMI)
-    trecho(ps, ", da preparação da equipe até a auditoria de certificação.", 12, ON_SOFT)
+    trecho(ps, sub["depois"], 12, ON_SOFT)
     par(doc, "", antes=118, depois=0)
     ro = tabela(doc, 1, 1, [LARG], linhas_h=False)
     c = ro.rows[0].cells[0]
@@ -367,7 +387,7 @@ def capa(doc, d):
     trecho(ph, "Resumo da proposta", 6.8, ON_MUTE, M, caixa_alta=True, espacado=1.2)
     trecho(ph, "\t◆", 7, RED, "Segoe UI Symbol")
     meta = tabela(c, 1, 4, [4.6, 3.6, 3.6, 4.1], linhas_h=False)
-    for cell, (k, v) in zip(meta.rows[0].cells, [("Proposta nº", d["numero"]), ("Data", data(d["data"])), ("Válida até", data(d["validade"])), ("Consultor", d["consultor"]["nome"])]):
+    for cell, (k, v) in zip(meta.rows[0].cells, [("Proposta nº", d["numero"]), ("Data", data(d["data"])), ("Válida até", data(d["validade"])), (tx(d, "rotuloConsultorCapa", "Consultor"), d["consultor"]["nome"])]):
         margens(cell, 0.3, 0, 0, 0.2)
         trecho(primeiro(cell), k, 6.4, ON_MUTE, M, caixa_alta=True, espacado=1)
         par(cell, v, 10.5, "FFFFFF", D_SEMI, depois=0, antes=2)
@@ -398,9 +418,10 @@ def rodape(secao_, d):
 # ── seções ──
 def resumo(doc, d, total_h):
     cli = d["contratante"].get("fantasia") or d["contratante"]["razaoSocial"]
-    cabecalho_secao(doc, "01", "Resumo", "O que vocês recebem", f"O que a {cli} vai receber", quebra=False)
-    stats = [("Carga horária", horas(total_h), "de trabalho presencial na empresa"), ("Prazo", f"{d['resultado']['prazoMeses']} meses", "até a auditoria de certificação"),
-             ("Método", f"{len(d['cronograma'])} etapas", "do treinamento à certificação"), ("Sistema", d["prismabiz"]["nome"] if d.get("prismabiz") else "—", "licença vitalícia incluída")]
+    cabecalho_secao(doc, "01", "Resumo", "O que vocês recebem", tx(d, "resumoTitulo", f"O que a {cli} vai receber"), quebra=False)
+    stats = tx(d, "stats", None) or [("Carga horária", "{horas}", "de trabalho presencial na empresa"), ("Prazo", f"{d['resultado']['prazoMeses']} meses", "até a auditoria de certificação"),
+             ("Método", "{etapas}", "do treinamento à certificação"), ("Sistema", d["prismabiz"]["nome"] if d.get("prismabiz") else "—", "licença vitalícia incluída")]
+    stats = [(k, str(v).replace("{horas}", horas(total_h)).replace("{etapas}", f"{len(d['cronograma'])} etapas"), s_) for k, v, s_ in stats]
     t = tabela(doc, 1, 4, [LARG / 4] * 4, linhas_h=False)
     for i, (cell, (k, v, s)) in enumerate(zip(t.rows[0].cells, stats)):
         caixa(cell, LINE, 4)
@@ -427,7 +448,7 @@ def resumo(doc, d, total_h):
 
 
 def etapas(doc, d):
-    cabecalho_secao(doc, "02", "Como funciona", "Do treinamento à certificação", f"{len(d['cronograma'])} etapas, no ritmo da produção")
+    cabecalho_secao(doc, "02", "Como funciona", tx(d, "etapasRotulo", "Do treinamento à certificação"), tx(d, "etapasTitulo", f"{len(d['cronograma'])} etapas, no ritmo da produção"))
     painel = tabela(doc, 1, 1, [LARG], linhas_h=False)
     pc = painel.rows[0].cells[0]
     sombra(pc, NAVY95)
@@ -450,7 +471,7 @@ def etapas(doc, d):
         po = par(cell, f"Carga: {horas(sum(x['horas'] for x in f['itens']))}", 7, ON_MUTE, M, depois=0)
         borda_par(po, "top", LINE_NAVY, 4, 6)
     pc.paragraphs[-1].paragraph_format.space_after = Pt(0)
-    par(doc, f"Encontros presenciais na empresa, com agenda {d['agenda']} O cronograma detalhado, atividade por atividade, vem a seguir.", 8.4, MUTE, antes=10)
+    par(doc, tx(d, "notaEtapas", f"Encontros presenciais na empresa, com agenda {d.get('agenda')} O cronograma detalhado, atividade por atividade, vem a seguir."), 8.4, MUTE, antes=10)
 
 
 def cronograma(doc, d, total_h):
@@ -506,7 +527,7 @@ def prisma(doc, d):
     x = d.get("prismabiz")
     if not x:
         return
-    cabecalho_secao(doc, "04", "Sistema", "Incluído na proposta", x["titulo"])
+    cabecalho_secao(doc, num_secao(d, "prisma"), "Sistema", "Incluído na proposta", x["titulo"])
     par(doc, x["oQueE"], 8.8, SOFT, depois=8, entre=1.35)
     t = tabela(doc, len(x["requisitos"]) + 1, 2, [7.8, 9.2])
     linha(t.rows[0], cabecalho=True)
@@ -541,7 +562,7 @@ def prisma(doc, d):
 
 def investimento(doc, d, linhas, total_h, total, avista):
     nome = d["prismabiz"]["nome"] if d.get("prismabiz") else "sistema"
-    cabecalho_secao(doc, "05", "Investimento", "Valores e pagamento", "Investimento", f"{horas(total_h)} de trabalho presencial, com o {nome} incluído.")
+    cabecalho_secao(doc, num_secao(d, "investimento"), "Investimento", "Valores e pagamento", "Investimento", tx(d, "investimentoSub", f"{horas(total_h)} de trabalho presencial, com o {nome} incluído."))
     vh = d["investimento"]["valorHora"]
     t = tabela(doc, len(linhas) + 2, 4, [6.4, 3.4, 2.8, 4.4])
     for i, (cell, txt) in enumerate(zip(t.rows[0].cells, ("Descrição", "Valor hora", "Horas", "Valor total"))):
@@ -592,6 +613,14 @@ def investimento(doc, d, linhas, total_h, total, avista):
                 trecho(pp, v, 8.6)
         if pc.get("observacao"):
             par(esq, pc["observacao"], 7.8, MUTE, antes=4, depois=0)
+    if pg.get("condicao") and not pg.get("parcelado"):
+        cd = pg["condicao"]
+        caixa(esq, LINE, 4)
+        margens(esq, 0.5, 0.5, 0.5, 0.5)
+        p = primeiro(esq)
+        trecho(p, " 1 ", 8.5, "FFFFFF", D, negrito=True, fundo=NAVY)
+        trecho(p, f"   {cd['titulo']}", 11, NAVY, D_SEMI)
+        par(esq, pct_do_total(cd["texto"], total), 9.2, SOFT, antes=6, depois=0, entre=1.4)
     av = pg.get("avista")
     if av:
         sombra(dir_, NAVY95)
@@ -602,6 +631,8 @@ def investimento(doc, d, linhas, total_h, total, avista):
         par(dir_, f"De {moeda(total)} por", 9, ON_SOFT, antes=10, depois=0)
         par(dir_, moeda(avista), 28, "FFFFFF", D_SEMI, depois=10, entre=1.0, espacado=-0.8)
         trecho(par(dir_, "", depois=0), f"  Condição válida até {data(av['ate'])}  ", 7, "FFFFFF", M, caixa_alta=True, espacado=0.6, fundo=RED)
+    if d.get("documentacao"):
+        documentacao(doc, d["documentacao"])
     par(doc, depois=14, entre=1.0)
     v = tabela(doc, 1, 1, [LARG], linhas_h=False)
     cell = v.rows[0].cells[0]
@@ -632,7 +663,7 @@ def investimento(doc, d, linhas, total_h, total, avista):
     pq.alignment = C_
     trecho(pq, "".join(x[0] for x in k["nome"].split()[:2]), 12, "FFFFFF", D, negrito=True)
     margens(info, 0.35, 0.35, 0.3, 0.4)
-    etiqueta(primeiro(info), "Consultor responsável", MUTE, 6.6)
+    etiqueta(primeiro(info), tx(d, "rotuloConsultorCard", "Consultor responsável"), MUTE, 6.6)
     par(info, k["nome"], 12, NAVY, D_SEMI, antes=3, depois=0)
     pc_ = par(info, k["cargo"], 8.8, SOFT, depois=0)
     if k.get("cvUrl"):
@@ -640,9 +671,32 @@ def investimento(doc, d, linhas, total_h, total, avista):
         link(pc_, k["cvUrl"], "ver currículo", 8.8)
 
 
+def documentacao(doc, x):
+    """Bloco opcional (24/11/2026, igual ao modelo.mjs): documentos por forma de contratação."""
+    par(doc, depois=12, entre=1.0)
+    h = par(doc, x["titulo"], 12, NAVY, D_SEMI, depois=3)
+    h.paragraph_format.keep_with_next = True
+    if x.get("texto"):
+        par(doc, x["texto"], 9, SOFT, depois=8, entre=1.35).paragraph_format.keep_with_next = bool(x.get("colunas"))
+    if not x.get("colunas"):
+        return
+    t = tabela(doc, 1, len(x["colunas"]), [8.35] * len(x["colunas"]), linhas_h=False, espaco=0.3)
+    linha(t.rows[0])
+    for cell, col in zip(t.rows[0].cells, x["colunas"]):
+        caixa(cell, LINE, 4)
+        margens(cell, 0.4, 0.4, 0.45, 0.45)
+        etiqueta(primeiro(cell), col["titulo"], MUTE, 6.6)
+        for i, item in enumerate(col["itens"]):
+            p = par(cell, "", antes=5 if i == 0 else 0, depois=3, entre=1.3)
+            p.paragraph_format.left_indent = Cm(0.5)
+            p.paragraph_format.first_line_indent = Cm(-0.5)
+            losango(p, RED, 6)
+            trecho(p, item, 8.4, SOFT)
+
+
 def contrato(doc, d):
     k, a, b = d["contrato"], d["contratado"], d["contratante"]
-    cabecalho_secao(doc, "06", "Contrato", "Prestação de serviços", k["titulo"])
+    cabecalho_secao(doc, num_secao(d, "contrato"), "Contrato", "Prestação de serviços", k["titulo"])
     t = tabela(doc, 1, 2, [8.35, 8.35], linhas_h=False, espaco=0.3)
     for cell, (tit, p_, campos) in zip(t.rows[0].cells, (
             ("Contratante", b, [("CNPJ", b["cnpj"]), ("Endereço", ", ".join(x for x in (b.get("endereco"), b.get("cidade")) if x)), ("Contato", b.get("contato")), ("Telefone", b.get("telefone")), ("E-mail", b.get("email"))]),
@@ -742,7 +796,8 @@ def main():
     cronograma(doc, d, total_h)
     prisma(doc, d)
     investimento(doc, d, linhas, total_h, total, avista)
-    contrato(doc, d)
+    if d.get("contrato"):
+        contrato(doc, d)
     doc.save(saida)
     print(f"DOCX: {saida}")
 
