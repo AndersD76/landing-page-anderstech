@@ -134,16 +134,14 @@ try {
   let pn = await fetch(B + '/admin/crescimento', { headers: SK });
   const htmlPn = await pn.text();
   assert.equal(pn.status, 200, htmlPn.slice(0, 300));
-  assert.match(htmlPn, /Decisões e tarefas \(3 abertas\)/);
+  assert.match(htmlPn, /Decisões e tarefas \(0 abertas\)/);
+  assert.match(htmlPn, /Nada pendente/);
   assert.match(htmlPn, /Funil \(30 dias\)/);
-  assert.match(htmlPn, /action="\/admin\/crescimento\/tarefa"/);
   assert.doesNotMatch(htmlPn, /aud@teste\.test|Carlos/, 'dado pessoal no painel');
   const form = (b, h) => fetch(B + '/admin/crescimento/tarefa', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...h }, body: new URLSearchParams(b) });
   assert.equal((await form({ chave: 'perfil-google', status: 'feita' }, {})).status, 401);
-  assert.equal((await form({ chave: 'perfil-google', status: 'aprovada' }, SK)).status, 400);
-  assert.deepEqual(await (await form({ chave: 'perfil-google', status: 'feita' }, SK)).json(), { ok: true });
-  assert.match(await (await fetch(B + '/admin/crescimento', { headers: SK })).text(), /Decisões e tarefas \(2 abertas\)/);
-  ok('painel do Prospecta: chave de serviço, funil, filas e tarefa marcada como feita');
+  assert.equal((await form({ chave: 'perfil-google', status: 'feita' }, SK)).status, 400, 'tarefa que não está na lista');
+  ok('painel do Prospecta: chave de serviço, funil, filas e lista de tarefas vazia');
   console.log('\nTODOS OS FLUXOS PASSARAM NO POSTGRES (PGlite)');
 } catch (e) {
   console.error('FALHOU:', e.message);
