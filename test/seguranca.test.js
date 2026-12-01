@@ -70,6 +70,7 @@ const ADMIN = [
   ['GET', '/api/admin/organico/visao'], ['GET', '/api/admin/organico/consultas'], ['GET', '/api/admin/organico/paginas'],
   ['POST', '/api/admin/organico/paginas/1/publicar'], ['GET', '/api/admin/organico/alvos'], ['GET', '/api/admin/organico/distribuicao'],
   ['GET', '/api/admin/organico/artigos'], ['POST', '/api/admin/organico/semear'],
+  ['POST', '/admin/crescimento/tarefa'], // chave de serviço do Prospecta (X-Admin-Key), growth/painel.js
 ];
 
 test('admin: sem chave e com chave errada → 401, em todas as rotas', async () => {

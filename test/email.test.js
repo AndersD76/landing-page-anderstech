@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { blindar, criarResend } from '../config/email.js';
 
 const calado = async (fn) => { const o = console.error; console.error = () => {}; try { return await fn(); } finally { console.error = o; } };
@@ -34,4 +35,32 @@ test('nenhum arquivo cria cliente do Resend sem a blindagem', () => {
   }
   const achados = saida.trim().split('\n').filter(Boolean);
   assert.deepEqual(achados, []);
+});
+
+test('aviso ao dono por e-mail fica desligado sem AVISOS_DONO_EMAIL=true', async () => {
+  const { avisoDonoAtivo } = await import('../config/email.js');
+  const antes = process.env.AVISOS_DONO_EMAIL;
+  try {
+    delete process.env.AVISOS_DONO_EMAIL;
+    assert.equal(avisoDonoAtivo(), false);
+    process.env.AVISOS_DONO_EMAIL = 'false';
+    assert.equal(avisoDonoAtivo(), false);
+    process.env.AVISOS_DONO_EMAIL = 'true';
+    assert.equal(avisoDonoAtivo(), true);
+  } finally {
+    if (antes === undefined) delete process.env.AVISOS_DONO_EMAIL; else process.env.AVISOS_DONO_EMAIL = antes;
+  }
+});
+
+test('todo arquivo que manda e-mail ao dono passa pelo avisoDonoAtivo', () => {
+  // 01/12/2026: nada chega no e-mail do Daniel; aviso novo tem que nascer desligado.
+  let saida = '';
+  try {
+    saida = execSync('git grep -l -E "to: (process\\.env\\.NOTIFY_EMAIL|EMPRESA\\.email)" -- "*.js" ":!test/*"', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch (e) {
+    if (e.status !== 1) throw e;
+  }
+  const arquivos = saida.trim().split('\n').filter(Boolean);
+  assert.ok(arquivos.length >= 4, `achou ${arquivos.length}`);
+  for (const f of arquivos) assert.match(readFileSync(f, 'utf8'), /avisoDonoAtivo\(\)/, f);
 });

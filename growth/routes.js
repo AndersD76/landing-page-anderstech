@@ -3,13 +3,13 @@
 // Microsoft Ads, painel de canais/custos e relatório D3/D7/D14.
 // Montado em server.js com app.use(growthRouter({ adminAuth, sendPage, send404 })).
 
-import { Router } from 'express';
+import express, { Router } from 'express';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { EMPRESA } from '../config/empresa.js';
 import { neon } from '@neondatabase/serverless';
-import { criarResend } from '../config/email.js';
+import { criarResend, avisoDonoAtivo } from '../config/email.js';
 import { injectShared } from '../inject.js';
 import { codigoParceiroValido } from './atribuicao.js';
 import { csvGoogle, csvMicrosoft, despacharMeta, contatoDaConversao, metaConfigurada } from './conversoes.js';
@@ -24,6 +24,7 @@ import { POSTS, PARCEIROS_ALVO, mensagemParceiro, FONTES } from './conteudo.js';
 import { csvsGoogleAdsEditor } from './midia.js';
 import { dados as dadosPbqph } from '../pbqph/dados.js';
 import { readFileSync } from 'node:fs';
+import { chaveServicoOk, dadosPainel, htmlPainel, mudarStatusTarefa } from './painel.js';
 
 const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
 const resend = criarResend(); // recusa do Resend vira erro (config/email.js)
@@ -256,7 +257,8 @@ export function router({ adminAuth, send404 }) {
         refTipo: 'parceiro', refId: parceiro.id,
       });
       if (lead && lead.leadId) await sql`UPDATE parceiros SET lead_id = ${lead.leadId} WHERE id = ${parceiro.id}`;
-      if (resend && lead) {
+      // Aviso ao dono por e-mail desligado (config/email.js): o pedido aparece no painel.
+      if (resend && lead && avisoDonoAtivo()) {
         resend.emails.send({
           from: 'Anders Tech <noreply@anderstech.net>',
           to: process.env.NOTIFY_EMAIL || EMPRESA.email,
@@ -307,7 +309,19 @@ export function router({ adminAuth, send404 }) {
   });
 
   // ── Admin ──
-  r.get('/admin/crescimento', (req, res) => res.sendFile(join(ADMIN_DIR, 'crescimento.html')));
+  // Com a chave de serviço (X-Admin-Key = ADMIN_API_KEY), o painel vem montado no servidor
+  // para o Prospecta (aba Crescimento); sem ela, a página estática de sempre (growth/painel.js).
+  r.get('/admin/crescimento', async (req, res) => {
+    if (!chaveServicoOk(req)) return res.sendFile(join(ADMIN_DIR, 'crescimento.html'));
+    if (!sql) return res.status(503).type('text').send('Banco indisponível');
+    res.set('Cache-Control', 'no-store').type('html').send(htmlPainel(await dadosPainel(sql)));
+  });
+  r.post('/admin/crescimento/tarefa', express.urlencoded({ extended: false, limit: '10kb' }), async (req, res) => {
+    if (!chaveServicoOk(req)) return res.status(401).json({ ok: false, error: 'Não autorizado' });
+    if (!sql) return res.status(503).json({ ok: false, error: 'Banco indisponível' });
+    const r2 = await mudarStatusTarefa(sql, String((req.body || {}).chave || ''), String((req.body || {}).status || ''));
+    res.status(r2.ok ? 200 : 400).json(r2);
+  });
 
   r.get('/api/admin/canais', adminAuth, async (req, res) => {
     if (!sql) return res.status(503).json({ error: 'Serviço temporariamente indisponível' });

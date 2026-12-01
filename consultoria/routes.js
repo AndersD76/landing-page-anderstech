@@ -18,7 +18,7 @@ import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { neon } from '@neondatabase/serverless';
-import { criarResend } from '../config/email.js';
+import { criarResend, avisoDonoAtivo } from '../config/email.js';
 import * as asaas from '../ead/asaas.js';
 import { calculaPreco, opcoesPagamento, opcaoEscolhida, SERVICOS, DISTANCIA_MAXIMA } from './preco.js';
 import { CONTRATO_VERSAO, contratoHTML, contratoPDF, contratadaCompleta } from './contrato.js';
@@ -312,8 +312,10 @@ router.get('/contrato-consultoria/:id.pdf', async (req, res) => {
 });
 
 // ── E-mails ──
+// Aviso ao dono por e-mail desligado (config/email.js): venda, estorno e afins aparecem
+// no painel de crescimento (fila "Vendas de consultoria pagas: emitir NF").
 function avisaAnders(assunto, html, anexos) {
-  if (!resend) return Promise.resolve();
+  if (!resend || !avisoDonoAtivo()) return Promise.resolve();
   return resend.emails.send({
     from: `Anders Tech <${EMPRESA.emailRemetente}>`, to: EMPRESA.email, subject: assunto, html,
     attachments: anexos,

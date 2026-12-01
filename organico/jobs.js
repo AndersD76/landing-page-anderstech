@@ -18,6 +18,7 @@ import { TERMOS } from '../glossario/terms.js';
 import { dados as dadosPbqph } from '../pbqph/dados.js';
 import { layout, esc } from '../emails.js';
 import { EMPRESA } from '../config/empresa.js';
+import { avisoDonoAtivo } from '../config/email.js';
 
 const SITE = 'https://anderstech.net';
 const brt = () => new Date(Date.now() - 3 * 3600_000);
@@ -250,7 +251,8 @@ export async function resumoSemanal(sql, enviar) {
 export function iniciar(sql, { resend } = {}) {
   // Sem banco (dev, CI): as páginas de requisito saem das sementes em memória.
   if (!sql) { recarregar(null).catch(() => {}); return; }
-  const enviar = resend ? (assunto, html) => resend.emails.send({ from: `Anders Tech <${EMPRESA.emailRemetente}>`, to: process.env.NOTIFY_EMAIL || EMPRESA.email, subject: assunto, html }) : null;
+  // Alertas e resumo por e-mail ao dono desligados (config/email.js): ficam no painel.
+  const enviar = resend && avisoDonoAtivo() ? (assunto, html) => resend.emails.send({ from: `Anders Tech <${EMPRESA.emailRemetente}>`, to: process.env.NOTIFY_EMAIL || EMPRESA.email, subject: assunto, html }) : null;
   const loga = (n) => (e) => console.error(`[organico] ${n}:`, e.message);
   const sha = process.env.RAILWAY_GIT_COMMIT_SHA || process.env.RAILWAY_DEPLOYMENT_ID || '';
   (async () => {

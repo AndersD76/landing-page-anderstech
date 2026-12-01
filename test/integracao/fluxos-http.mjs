@@ -11,8 +11,9 @@ import { fileURLToPath } from 'node:url';
 const aqui = fileURLToPath(new URL('.', import.meta.url));
 const raiz = join(aqui, '..', '..');
 const PORTA = 3990, B = `http://127.0.0.1:${PORTA}`, K = 'chave-admin-teste', SEG = 'segredo-app-whatsapp';
+const KS = 'chave-de-servico-do-prospecta-com-32-caracteres-ou-mais';
 const env = { ...process.env, PORT: String(PORTA), NODE_ENV: 'development', DATABASE_URL: 'postgres://u:p@127.0.0.1:1/nada',
-  ADMIN_KEY: K, CONVERSOES_FEED_USUARIO: 'feed', CONVERSOES_FEED_SENHA: 'senha', WHATSAPP_VERIFY_TOKEN: 'verifica', WHATSAPP_APP_SECRET: SEG,
+  ADMIN_KEY: K, ADMIN_API_KEY: KS, CONVERSOES_FEED_USUARIO: 'feed', CONVERSOES_FEED_SENHA: 'senha', WHATSAPP_VERIFY_TOKEN: 'verifica', WHATSAPP_APP_SECRET: SEG,
   REGUA_ATIVA: 'true', MAPA_AUTOCOMPLETE: 'false', TELEMETRY_ENABLED: 'true' };
 delete env.RESEND_API_KEY; delete env.ASAAS_API_KEY;
 const srv = spawn(process.execPath, ['--import', pathToFileURL(join(aqui, 'registra.mjs')).href, 'server' + '.js'], { cwd: raiz, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -125,6 +126,24 @@ try {
   } else ok('outbound: SiAC sem contatos nesta rodada — iniciar não testado');
 
   assert.equal((await post('/sair/' + 'f'.repeat(36), '', {})).status, 200);
+
+  // Painel do Prospecta (growth/painel.js): só com a chave de serviço; ação = status de tarefa.
+  const semChave = await (await fetch(B + '/admin/crescimento')).text();
+  assert.doesNotMatch(semChave, /Decisões e tarefas/);
+  const SK = { 'X-Admin-Key': KS };
+  let pn = await fetch(B + '/admin/crescimento', { headers: SK });
+  const htmlPn = await pn.text();
+  assert.equal(pn.status, 200, htmlPn.slice(0, 300));
+  assert.match(htmlPn, /Decisões e tarefas \(3 abertas\)/);
+  assert.match(htmlPn, /Funil \(30 dias\)/);
+  assert.match(htmlPn, /action="\/admin\/crescimento\/tarefa"/);
+  assert.doesNotMatch(htmlPn, /aud@teste\.test|Carlos/, 'dado pessoal no painel');
+  const form = (b, h) => fetch(B + '/admin/crescimento/tarefa', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...h }, body: new URLSearchParams(b) });
+  assert.equal((await form({ chave: 'perfil-google', status: 'feita' }, {})).status, 401);
+  assert.equal((await form({ chave: 'perfil-google', status: 'aprovada' }, SK)).status, 400);
+  assert.deepEqual(await (await form({ chave: 'perfil-google', status: 'feita' }, SK)).json(), { ok: true });
+  assert.match(await (await fetch(B + '/admin/crescimento', { headers: SK })).text(), /Decisões e tarefas \(2 abertas\)/);
+  ok('painel do Prospecta: chave de serviço, funil, filas e tarefa marcada como feita');
   console.log('\nTODOS OS FLUXOS PASSARAM NO POSTGRES (PGlite)');
 } catch (e) {
   console.error('FALHOU:', e.message);

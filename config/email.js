@@ -28,3 +28,13 @@ export function blindar(cliente) {
 export function criarResend(chave = process.env.RESEND_API_KEY) {
   return chave ? blindar(new Resend(chave)) : null;
 }
+
+// ── Aviso ao dono por e-mail: desligado ─────────────────────────────────────
+// 01/12/2026 (prompt de crescimento do Daniel): nada chega no e-mail dele — nem aviso
+// de lead, de parceiro ou de venda, nem alerta ou resumo semanal. Tudo isso aparece no
+// painel de crescimento (/admin/crescimento, aba Crescimento do Prospecta). Todo envio
+// para EMPRESA.email / NOTIFY_EMAIL passa por aqui. Religar só se ele pedir:
+// AVISOS_DONO_EMAIL=true no Railway.
+export function avisoDonoAtivo() {
+  return process.env.AVISOS_DONO_EMAIL === 'true';
+}

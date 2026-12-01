@@ -8,7 +8,7 @@ import { Router } from 'express';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { neon } from '@neondatabase/serverless';
-import { criarResend } from '../config/email.js';
+import { criarResend, avisoDonoAtivo } from '../config/email.js';
 import { injectShared } from '../inject.js';
 import { htmlDaPagina, paginasPublicadas, caminho, esc, recarregar, pagina as paginaMotor } from './paginas.js';
 import { pngOg } from './og.js';
@@ -204,7 +204,8 @@ fetch('/api/iscas/${esc(i.id)}',{method:'POST',headers:{'Content-Type':'applicat
           html: layout(`<div class="body"><h2>${primeiroNome(d.nome) ? esc(primeiroNome(d.nome)) + ', aqui' : 'Aqui'} está o material</h2><p>O <b>${esc(i.titulo)}</b> está em anexo.</p><p>Para ir além: <a href="${SITE}${c.pilar}?utm_source=anderstech&utm_medium=email&utm_campaign=isca-${i.id}">guia completo do tema</a>.</p></div>`),
           attachments: pdf ? [{ filename: `${i.id}.pdf`, content: pdf.toString('base64') }] : [],
         });
-        await resend.emails.send({
+        // Aviso ao dono por e-mail desligado (config/email.js): o lead aparece no painel.
+        if (avisoDonoAtivo()) await resend.emails.send({
           from: `Anders Tech <${EMPRESA.emailRemetente}>`, to: process.env.NOTIFY_EMAIL || EMPRESA.email,
           subject: `[Anders Tech] Lead de isca (${lead ? lead.score : '-'}): ${d.email} · ${i.id}`,
           html: notifyNewLead({ ...d, source: 'isca_' + i.id, leadId: lead && lead.leadId, canal: lead && lead.origem.canal, score: lead && lead.score, motivos: lead && lead.motivos, paginas: lead && lead.paginas }),

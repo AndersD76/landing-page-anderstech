@@ -6,7 +6,7 @@ import helmet from 'helmet';
 import session from 'express-session';
 import pgSession from 'connect-pg-simple';
 import { neon } from '@neondatabase/serverless';
-import { criarResend } from './config/email.js';
+import { criarResend, avisoDonoAtivo } from './config/email.js';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { readFileSync } from 'fs';
@@ -382,14 +382,18 @@ app.post('/api/contact', async (req, res) => {
   // ao enviar" e a pessoa reenviava — lead duplicado no banco.
   if (resend) {
     try {
-      await resend.emails.send({
-        from: 'Anders Tech <noreply@anderstech.net>',
-        to: process.env.NOTIFY_EMAIL || 'danielanders76@gmail.com',
-        // Assunto que já diz quem é e qual a urgência: é por ele que o Anders
-        // decide o que abrir primeiro, sem entrar no painel.
-        subject: `[Anders Tech] Novo lead (${score}): ${identificacao(d)}${d.empresa ? ` — ${d.empresa}` : ''}${d.prazo ? ` · ${ROTULO_PRAZO[d.prazo] || d.prazo}` : ''} · ${origem.canal}`,
-        html: notifyNewLead({ ...d, mensagem: d.mensagem, leadId, roiData, canal: origem.canal, score, motivos, paginas, parceiro_codigo: origem.parceiro_codigo }),
-      });
+      // Aviso ao dono por e-mail desligado (config/email.js): o lead aparece no painel
+      // de crescimento. O que vai para o visitante (abaixo) continua saindo.
+      if (avisoDonoAtivo()) {
+        await resend.emails.send({
+          from: 'Anders Tech <noreply@anderstech.net>',
+          to: process.env.NOTIFY_EMAIL || 'danielanders76@gmail.com',
+          // Assunto que já diz quem é e qual a urgência: é por ele que o Anders
+          // decide o que abrir primeiro, sem entrar no painel.
+          subject: `[Anders Tech] Novo lead (${score}): ${identificacao(d)}${d.empresa ? ` — ${d.empresa}` : ''}${d.prazo ? ` · ${ROTULO_PRAZO[d.prazo] || d.prazo}` : ''} · ${origem.canal}`,
+          html: notifyNewLead({ ...d, mensagem: d.mensagem, leadId, roiData, canal: origem.canal, score, motivos, paginas, parceiro_codigo: origem.parceiro_codigo }),
+        });
+      }
 
       // Isca da transição ISO 9001:2026: a pessoa pediu o resultado por e-mail.
       // O link é reconstruído no servidor a partir do código das respostas — o
