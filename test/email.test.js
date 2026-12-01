@@ -27,7 +27,8 @@ test('sem chave não há cliente', () => {
 test('nenhum arquivo cria cliente do Resend sem a blindagem', () => {
   let saida = '';
   try {
-    saida = execSync('git grep -n "new Resend(" -- "*.js" "*.mjs" ":!config/email.js"', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    // O próprio teste contém o texto procurado: sem excluí-lo, ele se acha e falha.
+    saida = execSync('git grep -n -F "new Resend(" -- "*.js" "*.mjs" ":!config/email.js" ":!test/email.test.js"', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   } catch (e) {
     if (e.status !== 1) throw e; // git grep sai com 1 quando não acha nada: é o esperado
   }

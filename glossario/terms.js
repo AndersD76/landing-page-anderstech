@@ -1019,8 +1019,10 @@ export const TERMOS = [
     slug: 'oportunidade-de-melhoria',
     termo: 'Oportunidade de melhoria',
     seo: {
-      titulo: 'Oportunidade de melhoria: o que é e como tratar na auditoria',
-      desc: 'Oportunidade de melhoria (OM) não é não conformidade: não exige ação corretiva, mas pede uma decisão registrada. Veja a diferença e como fazer a triagem de cada OM.',
+      // 01/12/2026: 227 impressões/mês na posição 6 e CTR de 0,4% — a busca é "oportunidade(s)
+      // de melhoria" (definição e exemplos); o título antigo falava só de auditoria.
+      titulo: 'Oportunidade de melhoria: o que é, exemplos e diferença de NC',
+      desc: 'Oportunidade de melhoria (OM) é o achado que não descumpre requisito, mas mostra onde o sistema pode melhorar. Veja exemplos, a diferença para não conformidade e como registrar.',
     },
     categoria: 'Melhoria Contínua e Lean',
     def: [

@@ -12,6 +12,7 @@ import { criarResend } from '../config/email.js';
 import { injectShared } from '../inject.js';
 import { htmlDaPagina, paginasPublicadas, caminho, esc, recarregar, pagina as paginaMotor } from './paginas.js';
 import { pngOg } from './og.js';
+import { destinoConsolidado } from './consolidacao.js';
 import { REQUISITOS, slugRequisito } from './normas.js';
 import { ISCAS, iscaInfo, previa, pdfIsca } from './iscas.js';
 import { CLUSTERS } from './taxonomia.js';
@@ -125,6 +126,9 @@ export function router({ adminAuth, send404 }) {
   for (const prefixo of ['guia', 'modelo', 'comparativo', 'termo', 'setor']) {
     r.get(`/${prefixo}/:slug`, (req, res) => {
       const slug = `${prefixo}/${String(req.params.slug || '')}`;
+      // Variação consolidada em outra página (canibalização): 301 para a que ficou.
+      const destino = destinoConsolidado(slug);
+      if (destino) return res.redirect(301, '/' + destino);
       const h = /^[a-z0-9-]{2,90}$/.test(req.params.slug) ? htmlDaPagina(slug) : null;
       if (!h) return send404(res);
       res.set('Cache-Control', 'public, max-age=300').type('html').send(injectShared(h, '/' + slug));

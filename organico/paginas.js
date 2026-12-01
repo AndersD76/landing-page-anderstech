@@ -7,6 +7,7 @@ import { REQUISITOS, paginaDoRequisito, slugRequisito } from './normas.js';
 import { CLUSTERS } from './taxonomia.js';
 import { blocoIsca, barraIscaCelular, iscaInfo } from './iscas.js';
 import { TERMOS_BY_SLUG } from '../glossario/terms.js';
+import { CONSOLIDADAS, semConsolidadas } from './consolidacao.js';
 
 const SITE = 'https://anderstech.net';
 const AUTOR = { nome: 'Daniel Anders', cargo: 'Engenheiro Eletricista e Consultor ISO 9001, consultor desde 2004', url: '/autor/daniel-anders' };
@@ -200,12 +201,15 @@ export async function recarregar(sql) {
             corpo = EXCLUDED.corpo, faq = EXCLUDED.faq, fontes = EXCLUDED.fontes, valor_proprio = EXCLUDED.valor_proprio
           WHERE seo_paginas.origem = 'manual'`;
       }
+      // Consolidadas (organico/consolidacao.js) ficam arquivadas: o painel mostra o estado real.
+      await sql`UPDATE seo_paginas SET status = 'arquivada', revisado_em = NOW()
+                WHERE slug = ANY(${[...CONSOLIDADAS.keys()]}) AND status <> 'arquivada'`;
       doBanco = await sql`SELECT * FROM seo_paginas WHERE status IN ('publicada', 'aprovada')`;
     } catch (err) {
       console.error('[organico] carga do banco:', err.message);
     }
   }
-  const base = doBanco.length ? doBanco : sementes().map(s => ({ ...s, status: 'aprovada' }));
+  const base = semConsolidadas(doBanco.length ? doBanco : sementes().map(s => ({ ...s, status: 'aprovada' })));
   const { links, entrada, maxSim } = calcularLinks(base);
   const publicadas = new Map();
   const resultados = [];
