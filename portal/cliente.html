@@ -672,7 +672,7 @@ tr:hover{background:#fafbfd}
     // Próximos encontros (previstos, de hoje em diante)
     var hoje = new Date().toISOString().slice(0, 10);
     var proximos = allEventos.filter(function(e) { return e.status === 'previsto' && String(e.data).slice(0, 10) >= hoje; })
-      .sort(function(a, b) { return new Date(a.data) - new Date(b.data); }).slice(0, 5);
+      .sort(function(a, b) { return (new Date(a.data) - new Date(b.data)) || (a.id - b.id); }).slice(0, 5);
     el('box-proximos').style.display = proximos.length ? 'block' : 'none';
     el('resumo-proximos').innerHTML = proximos.map(function(e) {
       return '<tr><td>' + fmtDate(e.data) + '</td><td>' + esc(e.tipo || '-') + '</td><td>' + esc(e.descricao || '-') + '</td><td>' + fmtHours(e.horas) + '</td></tr>';
@@ -685,7 +685,7 @@ tr:hover{background:#fafbfd}
 
     // Last 5 events (só os realizados)
     var recentEventos = feitos.slice().sort(function(a, b) {
-      return new Date(b.data) - new Date(a.data);
+      return (new Date(b.data) - new Date(a.data)) || (a.id - b.id); // mesmo dia: ordem de lançamento (consultoria antes do treinamento)
     }).slice(0, 5);
 
     var evHtml = '';
@@ -728,7 +728,7 @@ tr:hover{background:#fafbfd}
   // ── Render: Eventos ──
   function renderEventos(eventos) {
     var sorted = eventos.slice().sort(function(a, b) {
-      return new Date(b.data) - new Date(a.data);
+      return (new Date(b.data) - new Date(a.data)) || (a.id - b.id); // mesmo dia: ordem de lançamento (consultoria antes do treinamento)
     });
 
     var html = '';

@@ -609,7 +609,7 @@ router.get('/portal/api/eventos', requireAdmin, requireDB, async (req, res) => {
         AND (${contratoId}::int IS NULL OR e.contract_id = ${contratoId}::int)
         AND (${de}::date IS NULL OR e.data >= ${de}::date)
         AND (${ate}::date IS NULL OR e.data <= ${ate}::date)
-      ORDER BY e.data DESC LIMIT ${limit} OFFSET ${offset}
+      ORDER BY e.data DESC, e.id ASC LIMIT ${limit} OFFSET ${offset}
     `;
     res.json(events);
   } catch (err) {
@@ -835,7 +835,7 @@ router.get('/portal/api/me/contratos', requireAuth, requireDB, async (req, res) 
 router.get('/portal/api/me/eventos', requireAuth, requireDB, async (req, res) => {
   try {
     const clientId = req.session.portalUser.id;
-    const events = await sql`SELECT *, (COALESCE(horas,0) * COALESCE(valor_hora,0)) AS valor FROM events WHERE client_id = ${clientId} ORDER BY data DESC LIMIT 500`;
+    const events = await sql`SELECT *, (COALESCE(horas,0) * COALESCE(valor_hora,0)) AS valor FROM events WHERE client_id = ${clientId} ORDER BY data DESC, id ASC LIMIT 500`;
     res.json(events);
   } catch (err) {
     console.error('Portal me eventos error:', err);
