@@ -22,3 +22,15 @@ test('somas do portal contam só realizado e pago', () => {
   assert.doesNotMatch(cli, /onerror="this\.outerHTML='<span style=\'font-family:Space Grotesk;font-weight:700;font-size:1\.1rem\' src=/, 'logo quebrada voltou');
   assert.match(cli, /<img alt="Anders Tech" style="height:36px;width:auto" src="\/assets\/logo-horizontal-white-1x\.png"/);
 });
+
+test('tipo e forma de pagamento saem com a primeira maiúscula no portal do cliente', () => {
+  const cli = readFileSync(new URL('../portal/cliente.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(cli, /esc\(e\.tipo \|\| '-'\)|esc\(p\.metodo \|\| '-'\)/);
+  const corpo = cli.match(/var ROTULOS = [\s\S]*?\n  function rotulo\(v\) \{[\s\S]*?\n  \}/)[0];
+  const rotulo = new Function(corpo + '\nreturn rotulo;')();
+  assert.equal(rotulo('consultoria'), 'Consultoria');
+  assert.equal(rotulo('reuniao'), 'Reunião');
+  assert.equal(rotulo('boleto'), 'Boleto');
+  assert.equal(rotulo('visita técnica'), 'Visita técnica');
+  assert.equal(rotulo(null), '-');
+});

@@ -560,6 +560,16 @@ tr:hover{background:#fafbfd}
   }
 
   // #42: cliente.html montava HTML por concatenacao sem escape nenhum.
+  // Tipo e forma de pagamento ficam gravados em minúsculas e sem acento ('consultoria',
+  // 'boleto'); na tela saem com a primeira maiúscula e a grafia certa (03/12/2026).
+  var ROTULOS = { consultoria: 'Consultoria', treinamento: 'Treinamento', auditoria: 'Auditoria', diagnostico: 'Diagnóstico',
+    reuniao: 'Reunião', pix: 'Pix', boleto: 'Boleto', transferencia: 'Transferência', cartao: 'Cartão' };
+  function rotulo(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!s) return '-';
+    return ROTULOS[s.toLowerCase()] || (s.charAt(0).toUpperCase() + s.slice(1));
+  }
+
   function esc(v) {
     if (v == null) return '';
     return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -675,12 +685,12 @@ tr:hover{background:#fafbfd}
       .sort(function(a, b) { return (new Date(a.data) - new Date(b.data)) || (a.id - b.id); }).slice(0, 5);
     el('box-proximos').style.display = proximos.length ? 'block' : 'none';
     el('resumo-proximos').innerHTML = proximos.map(function(e) {
-      return '<tr><td>' + fmtDate(e.data) + '</td><td>' + esc(e.tipo || '-') + '</td><td>' + esc(e.descricao || '-') + '</td><td>' + fmtHours(e.horas) + '</td></tr>';
+      return '<tr><td>' + fmtDate(e.data) + '</td><td>' + esc(rotulo(e.tipo)) + '</td><td>' + esc(e.descricao || '-') + '</td><td>' + fmtHours(e.horas) + '</td></tr>';
     }).join('');
     var parcelas = aVencer.slice().sort(function(a, b) { return new Date(a.data) - new Date(b.data); }).slice(0, 3);
     el('box-parcelas').style.display = parcelas.length ? 'block' : 'none';
     el('resumo-parcelas').innerHTML = parcelas.map(function(p) {
-      return '<tr><td>' + fmtDate(p.data) + '</td><td>' + fmtCurrency(p.valor) + '</td><td>' + esc(p.metodo || '-') + '</td><td>' + esc(p.observacoes || '-') + '</td></tr>';
+      return '<tr><td>' + fmtDate(p.data) + '</td><td>' + fmtCurrency(p.valor) + '</td><td>' + esc(rotulo(p.metodo)) + '</td><td>' + esc(p.observacoes || '-') + '</td></tr>';
     }).join('');
 
     // Last 5 events (só os realizados)
@@ -695,7 +705,7 @@ tr:hover{background:#fafbfd}
       recentEventos.forEach(function(e) {
         evHtml += '<tr>'
           + '<td>' + fmtDate(e.data) + '</td>'
-          + '<td>' + esc(e.tipo || '-') + '</td>'
+          + '<td>' + esc(rotulo(e.tipo)) + '</td>'
           + '<td>' + esc(e.descricao || e.titulo || '-') + '</td>'
           + '<td>' + fmtHours(e.horas) + '</td>'
           + '<td>' + fmtCurrency(e.valor) + '</td>'
@@ -717,7 +727,7 @@ tr:hover{background:#fafbfd}
         pagHtml += '<tr>'
           + '<td>' + fmtDate(p.data) + '</td>'
           + '<td>' + fmtCurrency(p.valor) + '</td>'
-          + '<td>' + esc(p.metodo || '-') + '</td>'
+          + '<td>' + esc(rotulo(p.metodo)) + '</td>'
           + '<td>' + esc(p.observacoes || '-') + '</td>'
           + '</tr>';
       });
@@ -742,7 +752,7 @@ tr:hover{background:#fafbfd}
         if (feito) { totalH += Number(e.horas) || 0; totalV += Number(e.valor) || 0; }
         html += '<tr>'
           + '<td>' + fmtDate(e.data) + '</td>'
-          + '<td>' + esc(e.tipo || '-') + '</td>'
+          + '<td>' + esc(rotulo(e.tipo)) + '</td>'
           + '<td>' + esc(e.descricao || e.titulo || '-') + '</td>'
           + '<td>' + fmtHours(e.horas) + '</td>'
           + '<td><span class="badge ' + (feito ? 'badge-ativo' : 'badge-pendente') + '">' + (feito ? 'Realizado' : 'Previsto') + '</span></td>'
@@ -857,7 +867,7 @@ tr:hover{background:#fafbfd}
         html += '<tr>'
           + '<td>' + fmtDate(p.data) + '</td>'
           + '<td>' + fmtCurrency(p.valor) + '</td>'
-          + '<td>' + esc(p.metodo || '-') + '</td>'
+          + '<td>' + esc(rotulo(p.metodo)) + '</td>'
           + '<td>' + esc(p.observacoes || '-') + '</td>'
           + '<td><span class="badge ' + (pago ? 'badge-ativo' : 'badge-pendente') + '">' + (pago ? 'Pago' : 'A vencer') + '</span></td>'
           + '</tr>';
