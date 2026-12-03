@@ -350,8 +350,9 @@ tr:hover{background:#fafbfd}
 <!-- ── Header ── -->
 <header>
   <div class="header-left">
-    <img width="192" height="90" alt="Anders Tech"
-         onerror="this.outerHTML='<span style=\'font-family:Space Grotesk;font-weight:700;font-size:1.1rem\' src="/assets/logo-horizontal-white-1x.png" srcset="/assets/logo-horizontal-white-1x.png 1x, /assets/logo-horizontal-white-2x.png 2x">Anders Tech</span>'">
+    <!-- 03/12/2026: o src tinha ido parar dentro do onerror; a logo saía quebrada e sobrava '"> no cabeçalho. -->
+    <img alt="Anders Tech" style="height:36px;width:auto" src="/assets/logo-horizontal-white-1x.png"
+         srcset="/assets/logo-horizontal-white-1x.png 1x, /assets/logo-horizontal-white-2x.png 2x">
     <div class="divider"></div>
     <span class="client-name" id="header-client-name">Carregando...</span>
   </div>
@@ -398,6 +399,18 @@ tr:hover{background:#fafbfd}
       </div>
     </div>
 
+    <div class="section" id="box-proximos" style="display:none">
+      <h3>Próximos encontros</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Data</th><th>Tipo</th><th>O que será feito</th><th>Horas</th></tr>
+          </thead>
+          <tbody id="resumo-proximos"></tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="section">
       <h3>Últimos eventos</h3>
       <div class="table-wrap">
@@ -406,6 +419,18 @@ tr:hover{background:#fafbfd}
             <tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Horas</th><th>Valor</th></tr>
           </thead>
           <tbody id="resumo-eventos"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section" id="box-parcelas" style="display:none">
+      <h3>Próximas parcelas</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Vencimento</th><th>Valor</th><th>Forma</th><th>Observações</th></tr>
+          </thead>
+          <tbody id="resumo-parcelas"></tbody>
         </table>
       </div>
     </div>
@@ -438,7 +463,7 @@ tr:hover{background:#fafbfd}
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Horas</th><th>Valor</th></tr>
+            <tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Horas</th><th>Situação</th></tr>
           </thead>
           <tbody id="eventos-tbody"></tbody>
           <tfoot id="eventos-tfoot"></tfoot>
@@ -469,7 +494,7 @@ tr:hover{background:#fafbfd}
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Data</th><th>Valor</th><th>Método</th><th>Observações</th></tr>
+            <tr><th>Data</th><th>Valor</th><th>Método</th><th>Observações</th><th>Situação</th></tr>
           </thead>
           <tbody id="pagamentos-tbody"></tbody>
           <tfoot id="pagamentos-tfoot"></tfoot>
@@ -626,10 +651,16 @@ tr:hover{background:#fafbfd}
   // ── Render: Resumo ──
   function renderResumo() {
     // Summary cards
-    var totalHoras = allEventos.reduce(function(s, e) { return s + (Number(e.horas) || 0); }, 0);
-    var totalPago = allPagamentos.reduce(function(s, p) { return s + (Number(p.valor) || 0); }, 0);
-    var totalValorEventos = allEventos.reduce(function(s, e) { return s + (Number(e.valor) || 0); }, 0);
-    var pendente = totalValorEventos - totalPago;
+    // Situação (migração 023): só o realizado e o pago somam; o previsto é agenda e saldo a vencer.
+    var feitos = allEventos.filter(function(e) { return (e.status || 'realizado') === 'realizado'; });
+    var pagos = allPagamentos.filter(function(p) { return (p.status || 'pago') === 'pago'; });
+    var aVencer = allPagamentos.filter(function(p) { return p.status === 'previsto'; });
+    var totalHoras = feitos.reduce(function(s, e) { return s + (Number(e.horas) || 0); }, 0);
+    var totalPago = pagos.reduce(function(s, p) { return s + (Number(p.valor) || 0); }, 0);
+    var totalValorEventos = feitos.reduce(function(s, e) { return s + (Number(e.valor) || 0); }, 0);
+    var pendente = aVencer.length
+      ? aVencer.reduce(function(s, p) { return s + (Number(p.valor) || 0); }, 0)
+      : totalValorEventos - totalPago;
 
     el('sum-horas').textContent = fmtHours(totalHoras);
     el('sum-pago').textContent = fmtCurrency(totalPago);
@@ -638,8 +669,22 @@ tr:hover{background:#fafbfd}
       el('sum-pendente').parentElement.querySelector('.card-label').insertAdjacentHTML('afterend', '');
     }
 
-    // Last 5 events
-    var recentEventos = allEventos.slice().sort(function(a, b) {
+    // Próximos encontros (previstos, de hoje em diante)
+    var hoje = new Date().toISOString().slice(0, 10);
+    var proximos = allEventos.filter(function(e) { return e.status === 'previsto' && String(e.data).slice(0, 10) >= hoje; })
+      .sort(function(a, b) { return new Date(a.data) - new Date(b.data); }).slice(0, 5);
+    el('box-proximos').style.display = proximos.length ? 'block' : 'none';
+    el('resumo-proximos').innerHTML = proximos.map(function(e) {
+      return '<tr><td>' + fmtDate(e.data) + '</td><td>' + esc(e.tipo || '-') + '</td><td>' + esc(e.descricao || '-') + '</td><td>' + fmtHours(e.horas) + '</td></tr>';
+    }).join('');
+    var parcelas = aVencer.slice().sort(function(a, b) { return new Date(a.data) - new Date(b.data); }).slice(0, 3);
+    el('box-parcelas').style.display = parcelas.length ? 'block' : 'none';
+    el('resumo-parcelas').innerHTML = parcelas.map(function(p) {
+      return '<tr><td>' + fmtDate(p.data) + '</td><td>' + fmtCurrency(p.valor) + '</td><td>' + esc(p.metodo || '-') + '</td><td>' + esc(p.observacoes || '-') + '</td></tr>';
+    }).join('');
+
+    // Last 5 events (só os realizados)
+    var recentEventos = feitos.slice().sort(function(a, b) {
       return new Date(b.data) - new Date(a.data);
     }).slice(0, 5);
 
@@ -660,7 +705,7 @@ tr:hover{background:#fafbfd}
     el('resumo-eventos').innerHTML = evHtml;
 
     // Last 3 payments
-    var recentPag = allPagamentos.slice().sort(function(a, b) {
+    var recentPag = pagos.slice().sort(function(a, b) {
       return new Date(b.data) - new Date(a.data);
     }).slice(0, 3);
 
@@ -693,16 +738,14 @@ tr:hover{background:#fafbfd}
       html = '<tr><td colspan="5" class="empty-state">Nenhum evento encontrado.</td></tr>';
     } else {
       sorted.forEach(function(e) {
-        var h = Number(e.horas) || 0;
-        var v = Number(e.valor) || 0;
-        totalH += h;
-        totalV += v;
+        var feito = (e.status || 'realizado') === 'realizado';
+        if (feito) { totalH += Number(e.horas) || 0; totalV += Number(e.valor) || 0; }
         html += '<tr>'
           + '<td>' + fmtDate(e.data) + '</td>'
           + '<td>' + esc(e.tipo || '-') + '</td>'
           + '<td>' + esc(e.descricao || e.titulo || '-') + '</td>'
           + '<td>' + fmtHours(e.horas) + '</td>'
-          + '<td>' + fmtCurrency(e.valor) + '</td>'
+          + '<td><span class="badge ' + (feito ? 'badge-ativo' : 'badge-pendente') + '">' + (feito ? 'Realizado' : 'Previsto') + '</span></td>'
           + '</tr>';
       });
     }
@@ -710,9 +753,9 @@ tr:hover{background:#fafbfd}
 
     if (sorted.length > 0) {
       el('eventos-tfoot').innerHTML = '<tr class="total-row">'
-        + '<td colspan="3" style="text-align:right">Total</td>'
+        + '<td colspan="3" style="text-align:right">Total realizado</td>'
         + '<td>' + fmtHours(totalH) + '</td>'
-        + '<td>' + fmtCurrency(totalV) + '</td>'
+        + '<td></td>'
         + '</tr>';
     } else {
       el('eventos-tfoot').innerHTML = '';
@@ -806,16 +849,17 @@ tr:hover{background:#fafbfd}
     var totalV = 0;
 
     if (sorted.length === 0) {
-      html = '<tr><td colspan="4" class="empty-state">Nenhum pagamento registrado.</td></tr>';
+      html = '<tr><td colspan="5" class="empty-state">Nenhum pagamento registrado.</td></tr>';
     } else {
       sorted.forEach(function(p) {
-        var v = Number(p.valor) || 0;
-        totalV += v;
+        var pago = (p.status || 'pago') === 'pago';
+        if (pago) totalV += Number(p.valor) || 0;
         html += '<tr>'
           + '<td>' + fmtDate(p.data) + '</td>'
           + '<td>' + fmtCurrency(p.valor) + '</td>'
           + '<td>' + esc(p.metodo || '-') + '</td>'
           + '<td>' + esc(p.observacoes || '-') + '</td>'
+          + '<td><span class="badge ' + (pago ? 'badge-ativo' : 'badge-pendente') + '">' + (pago ? 'Pago' : 'A vencer') + '</span></td>'
           + '</tr>';
       });
     }
@@ -823,9 +867,9 @@ tr:hover{background:#fafbfd}
 
     if (sorted.length > 0) {
       el('pagamentos-tfoot').innerHTML = '<tr class="total-row">'
-        + '<td style="text-align:right">Total</td>'
+        + '<td style="text-align:right">Total pago</td>'
         + '<td>' + fmtCurrency(totalV) + '</td>'
-        + '<td colspan="2"></td>'
+        + '<td colspan="3"></td>'
         + '</tr>';
     } else {
       el('pagamentos-tfoot').innerHTML = '';
@@ -855,7 +899,7 @@ tr:hover{background:#fafbfd}
 
         html += '<tr>'
           + '<td>' + esc(c.titulo || '-') + '</td>'
-          + '<td>' + fmtCurrency(c.valor) + '</td>'
+          + '<td>' + fmtCurrency(c.valor_total != null ? c.valor_total : c.valor) + '</td>'
           + '<td>' + (c.horas_contratadas != null ? fmtHours(c.horas_contratadas) : '-') + '</td>'
           + '<td>' + periodo + '</td>'
           + '<td><span class="badge ' + statusClass + '">' + esc(c.status || '-') + '</span></td>'

@@ -10,6 +10,7 @@ import { dirname, join, extname } from 'path';
 import { createReadStream } from 'fs';
 import { portalWelcome } from '../emails.js';
 import { criarToken, consumirToken, emailReset } from '../db/senha.js';
+import { situacao, SITUACAO_EVENTO, SITUACAO_PAGAMENTO } from './situacao.js';
 
 const APP_URL_BASE = process.env.APP_URL || 'https://anderstech.net';
 
@@ -378,8 +379,8 @@ router.get('/portal/api/dashboard', requireAdmin, requireDB, async (req, res) =>
   try {
     const [clientsR, hoursR, paymentsR, contractsR] = await Promise.all([
       sql`SELECT COUNT(*)::int AS count FROM portal_users WHERE role = 'cliente' AND ativo = true`,
-      sql`SELECT COALESCE(SUM(horas), 0)::numeric AS total FROM events`,
-      sql`SELECT COALESCE(SUM(valor), 0)::numeric AS total FROM payments`,
+      sql`SELECT COALESCE(SUM(horas), 0)::numeric AS total FROM events WHERE status = 'realizado'`,
+      sql`SELECT COALESCE(SUM(valor), 0)::numeric AS total FROM payments WHERE status = 'pago'`,
       sql`SELECT COALESCE(SUM(valor_total), 0)::numeric AS total FROM contracts WHERE status = 'ativo'`,
     ]);
 
@@ -499,8 +500,8 @@ router.get('/portal/api/clientes/:id', requireAdmin, requireDB, async (req, res)
     const [clients, contracts, eventsAgg, paymentsAgg] = await Promise.all([
       sql`SELECT id, email, nome, role, empresa, telefone, cnpj, ativo, created_at FROM portal_users WHERE id = ${id}`,
       sql`SELECT * FROM contracts WHERE client_id = ${id} ORDER BY created_at DESC`,
-      sql`SELECT COUNT(*)::int AS total_events, COALESCE(SUM(horas), 0)::numeric AS total_horas FROM events WHERE client_id = ${id}`,
-      sql`SELECT COALESCE(SUM(valor), 0)::numeric AS total_pago FROM payments WHERE client_id = ${id}`,
+      sql`SELECT COUNT(*)::int AS total_events, COALESCE(SUM(horas), 0)::numeric AS total_horas FROM events WHERE client_id = ${id} AND status = 'realizado'`,
+      sql`SELECT COALESCE(SUM(valor), 0)::numeric AS total_pago FROM payments WHERE client_id = ${id} AND status = 'pago'`,
     ]);
 
     if (!clients.length) return res.status(404).json({ error: 'Cliente nao encontrado' });
@@ -555,8 +556,8 @@ router.get('/portal/api/clientes/:id/resumo', requireAdmin, requireDB, async (re
     const [clients, contractsAgg, eventsAgg, paymentsAgg] = await Promise.all([
       sql`SELECT id, email, nome, role, empresa, telefone, cnpj, ativo, created_at FROM portal_users WHERE id = ${id}`,
       sql`SELECT COUNT(*)::int AS total FROM contracts WHERE client_id = ${id}`,
-      sql`SELECT COUNT(*)::int AS total, COALESCE(SUM(horas), 0)::numeric AS total_horas, COALESCE(SUM(COALESCE(horas,0) * COALESCE(valor_hora,0)), 0)::numeric AS total_faturado FROM events WHERE client_id = ${id}`,
-      sql`SELECT COUNT(*)::int AS total, COALESCE(SUM(valor), 0)::numeric AS total_pago FROM payments WHERE client_id = ${id}`,
+      sql`SELECT COUNT(*)::int AS total, COALESCE(SUM(horas), 0)::numeric AS total_horas, COALESCE(SUM(COALESCE(horas,0) * COALESCE(valor_hora,0)), 0)::numeric AS total_faturado FROM events WHERE client_id = ${id} AND status = 'realizado'`,
+      sql`SELECT COUNT(*)::int AS total, COALESCE(SUM(valor), 0)::numeric AS total_pago FROM payments WHERE client_id = ${id} AND status = 'pago'`,
     ]);
 
     if (!clients.length) return res.status(404).json({ error: 'Cliente nao encontrado' });
@@ -622,13 +623,14 @@ router.post('/portal/api/eventos', requireAdmin, requireDB, async (req, res) => 
     const client_id = campo(req.body, 'client_id', 'cliente_id');
     const contract_id = campo(req.body, 'contract_id', 'contrato_id');
     const { data, tipo, descricao, horas, valor_hora, observacoes } = req.body;
+    const status = situacao(req.body.status, SITUACAO_EVENTO);
     if (!client_id || !data || !tipo || !horas) {
       return res.status(400).json({ error: 'Cliente, data, tipo e horas sao obrigatorios' });
     }
 
     const result = await sql`
-      INSERT INTO events (client_id, contract_id, data, tipo, descricao, horas, valor_hora, observacoes)
-      VALUES (${client_id}, ${contract_id || null}, ${data}, ${tipo}, ${descricao || null}, ${horas}, ${valor_hora || null}, ${observacoes || null})
+      INSERT INTO events (client_id, contract_id, data, tipo, descricao, horas, valor_hora, observacoes, status)
+      VALUES (${client_id}, ${contract_id || null}, ${data}, ${tipo}, ${descricao || null}, ${horas}, ${valor_hora || null}, ${observacoes || null}, ${status || 'realizado'})
       RETURNING *
     `;
     res.json(result[0]);
@@ -651,7 +653,8 @@ router.put('/portal/api/eventos/:id', requireAdmin, requireDB, async (req, res) 
         descricao = COALESCE(${descricao ?? null}, descricao),
         horas = COALESCE(${horas ?? null}, horas),
         valor_hora = COALESCE(${valor_hora ?? null}, valor_hora),
-        observacoes = COALESCE(${observacoes ?? null}, observacoes)
+        observacoes = COALESCE(${observacoes ?? null}, observacoes),
+        status = COALESCE(${situacao(req.body.status, SITUACAO_EVENTO)}, status)
       WHERE id = ${id}
       RETURNING *
     `;
@@ -718,13 +721,14 @@ router.post('/portal/api/pagamentos', requireAdmin, requireDB, async (req, res) 
     const client_id = campo(req.body, 'client_id', 'cliente_id');
     const contract_id = campo(req.body, 'contract_id', 'contrato_id');
     const { valor, data, metodo, observacoes } = req.body;
+    const status = situacao(req.body.status, SITUACAO_PAGAMENTO);
     if (!client_id || !valor || !data) {
       return res.status(400).json({ error: 'Cliente, valor e data sao obrigatorios' });
     }
 
     const result = await sql`
-      INSERT INTO payments (client_id, contract_id, valor, data, metodo, observacoes)
-      VALUES (${client_id}, ${contract_id || null}, ${valor}, ${data}, ${metodo || null}, ${observacoes || null})
+      INSERT INTO payments (client_id, contract_id, valor, data, metodo, observacoes, status)
+      VALUES (${client_id}, ${contract_id || null}, ${valor}, ${data}, ${metodo || null}, ${observacoes || null}, ${status || 'pago'})
       RETURNING *
     `;
     res.json(result[0]);
@@ -748,7 +752,8 @@ router.put('/portal/api/pagamentos/:id', requireAdmin, requireDB, async (req, re
         data = COALESCE(${data ?? null}, data),
         metodo = COALESCE(${metodo ?? null}, metodo),
         observacoes = COALESCE(${observacoes ?? null}, observacoes),
-        contract_id = COALESCE(${contract_id ?? null}, contract_id)
+        contract_id = COALESCE(${contract_id ?? null}, contract_id),
+        status = COALESCE(${situacao(req.body.status, SITUACAO_PAGAMENTO)}, status)
       WHERE id = ${id}
       RETURNING *
     `;
