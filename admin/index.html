@@ -271,6 +271,8 @@ async function checkAuth() {
   try {
     const res = await apiFetch('/api/admin/stats');
     if (res.ok) {
+      // Navegador do dono: a contagem de visitas do site deixa de contar este aparelho (telemetry-client.js).
+      try { localStorage.setItem('at_interno', '1'); } catch (e) {}
       document.getElementById('auth-screen').style.display = 'none';
       document.getElementById('app').style.display = 'block';
       loadAll();

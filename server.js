@@ -19,7 +19,7 @@ import { renderTermo, renderIndex as renderGlossarioIndex } from './glossario/re
 import { buildSitemap } from './sitemap.js';
 import { runMigrations } from './db/migrate.js';
 import { injectShared } from './inject.js';
-import { registrar as registrarTelemetria, ATIVA as TELEMETRIA_ATIVA } from './telemetry.js';
+import { registrar as registrarTelemetria, ATIVA as TELEMETRIA_ATIVA, ehRobo } from './telemetry.js';
 import { validarContato, primeiroNome, identificacao, STATUS_LEAD, ROTULO_PRAZO } from './config/contato.js';
 import { renderMunicipio, renderUf, renderHub, renderCertificadora, renderCertificadorasHub } from './pbqph/render.js';
 import { inicializar as inicializarPbqph, urlsIndexaveis as urlsIndexaveisPbqph } from './pbqph/dados.js';
@@ -464,9 +464,16 @@ app.post('/api/telemetry', async (req, res) => {
   // 204 em tudo que nao e abuso: o cliente usa sendBeacon e nao le a resposta.
   // Falha de telemetria nunca pode virar erro visivel para quem esta navegando.
   if (!TELEMETRIA_ATIVA) return res.status(204).end();
+  // Desde 05/12/2026 o page_view chega sem esperar o aviso de cookies (contagem
+  // de visitas): robô fica fora aqui, antes de gravar qualquer coisa. O IP só
+  // serve ao limite em memória abaixo; não é gravado nem vai para o log.
+  if (ehRobo(req.get('user-agent'))) return res.status(204).end();
   if (!checkRateTelemetria(req.ip)) return res.status(429).end();
+  // saveUninitialized: false — para quem não tem cookie de sessão, ler
+  // req.session não cria sessão nem consulta o banco.
+  const logado = !!(req.session && (req.session.eadUser || req.session.portalUser));
   try {
-    await registrarTelemetria(sql, req.body && req.body.events);
+    await registrarTelemetria(sql, req.body && req.body.events, { logado });
     res.status(204).end();
   } catch (err) {
     console.error('Telemetria error:', err);

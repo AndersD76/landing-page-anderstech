@@ -87,7 +87,7 @@ ${tab(['Score', 'Empresa', 'Cidade', 'km', 'Validade', 'Seg.', 'E-mail', 'Status
 async function pintar() { $('m').innerHTML = '<p class="vazio">Carregando…</p>'; try { $('m').innerHTML = await ABAS[aba](); } catch (e) { $('m').innerHTML = `<p style="color:var(--red)">${esc(e.message)}</p>`; } }
 async function entrar(v) {
   chave = (v !== undefined ? v : $('chave').value).trim();
-  try { await api('/api/admin/operacao/estado'); sessionStorage.setItem('adminKey', chave); $('auth').style.display = 'none'; $('app').style.display = 'block'; pintar(); }
+  try { await api('/api/admin/operacao/estado'); sessionStorage.setItem('adminKey', chave); try { localStorage.setItem('at_interno', '1'); } catch (e) {} $('auth').style.display = 'none'; $('app').style.display = 'block'; pintar(); }
   catch { $('erro').style.display = 'block'; }
 }
 document.addEventListener('click', async (e) => {

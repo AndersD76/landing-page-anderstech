@@ -52,7 +52,7 @@ Consequências práticas:
 | PDF | `pdfkit` — atas (`portal/routes.js`) e certificados EAD (`ead/routes.js`) |
 | Segurança | `helmet` com CSP explícita, `express-session` + `connect-pg-simple`, rate limit em memória, `ADMIN_KEY` com comparação timing-safe |
 | Analytics | GA4 `G-7XL5XVE6QZ` (propriedade 540470926) com **Consent Mode v2 básico** (injetado **só em produção**; o gtag.js só carrega depois do "sim" para análise) + Plausible (**hoje só na home**). IDs e credenciais: seção "Métricas e buscadores" abaixo |
-| Telemetria | `telemetry.js` (adaptador server-side) + `telemetry-client.js` (cliente) + `POST /api/telemetry` → tabela `telemetry_events`. Roda em dev **e** produção, por flag própria |
+| Telemetria | `telemetry.js` (adaptador server-side) + `telemetry-client.js` (cliente) + `POST /api/telemetry` → tabela `telemetry_events`. Roda em dev **e** produção, por flag própria. **Contagem de visitas** (05/12/2026): o `page_view` sai sem depender do aviso de cookies, com `props.contagem = 'sem_cookie'` (ver regra 7) |
 | SEO | `sitemap.js` gera `/sitemap.xml` dinâmico; `robots.txt`, `llms.txt`, glossário SSR |
 | SEO programático | `pbqph/` — páginas de PBQP-H por município e por certificadora, SSR com cache, a partir de `data/pbqph-siac.json` (carga mensal por `.github/workflows/carga-pbqph.yml`) |
 | Extração | Playwright (**devDependency**, só em `scripts/`) — o Certifiq só se deixa consultar por navegador. Não roda no servidor |
@@ -195,10 +195,26 @@ Para perguntas de tráfego numa sessão do Claude Code, use os MCPs `gsc` e `ana
    por sessão — sem ele não existe denominador e o CTR é incalculável.
    Todo evento carrega `session_id`, que fecha por 30 min de inatividade: o
    `anonymous_id` é identificador de dispositivo e não serve para contar sessão.
+   Desde 05/12/2026 a sessão é um número aleatório **por aba**, na `sessionStorage`
+   (chave `at_aba`), com ou sem consentimento; o `localStorage` não guarda mais sessão.
    `identify()` quando o usuário fornecer telefone ou e-mail.
    Nenhum evento pode duplicar por re-render.
 7. **LGPD**: telemetria e cookies respeitam o consentimento já implementado
-   (Consent Mode v2 + banner). Nada dispara antes da escolha.
+   (Consent Mode v2 + banner). Nada dispara antes da escolha, **exceto a contagem de
+   visitas** (decisão do Daniel, 05/12/2026): o GA4 só vê quem aceita o aviso, e o banco
+   tinha 1 a 5 sessões por dia, quase todas do mesmo navegador. O `page_view` sai na hora,
+   uma vez por carregamento, SEM cookie e SEM dado pessoal: sem aceite leva só a página
+   (`path`, `origem`), o número da aba e `contagem: 'sem_cookie'`; `anonymous_id`,
+   referrer e UTM só com o "sim". Não conta: robô (regex de user-agent em
+   `telemetry.js` → `ehRobo`, antes de gravar), quem está logado no EAD ou no portal
+   (`req.session`), o painel `/admin` aberto na aba e o navegador marcado `at_interno`
+   (gravado ao entrar no `/admin`), página pré-carregada que ninguém abriu. Caminho com
+   identificador de pessoa vira só o tipo de página (`/ead/certificado/<código>` →
+   `/ead/certificado`; `ROTAS_COM_ID` em `telemetry.js`). IP só no limite
+   de taxa em memória, nunca gravado. A política de privacidade diz exatamente isso
+   (seções 2 e 6); mudou o que sai sem aceite, mude o texto de lá. Contagem diária do
+   Prospecta: `count(DISTINCT session_id)` de `page_view` com `props->>'contagem' = 'sem_cookie'`,
+   dia em America/Sao_Paulo. `ts` do `page_view` é o relógio do servidor.
 
 ## 5. Identidade de artefatos
 

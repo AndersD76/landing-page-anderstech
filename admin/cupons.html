@@ -308,6 +308,7 @@ async function entrar() {
   try {
     await carregar();
     sessionStorage.setItem('adminKey', chave);
+    try { localStorage.setItem('at_interno', '1'); } catch (e) {}   // contagem de visitas ignora o navegador do dono
     $('auth').style.display = 'none';
     $('app').style.display = 'block';
   } catch (e) {

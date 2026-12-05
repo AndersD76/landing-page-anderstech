@@ -246,7 +246,9 @@ const COOKIE_BANNER = '<div id="ckBanner" role="region" aria-label="Preferência
 // FASE 1: telemetria. Vai no <head> com defer, ANTES do app.js (que fica no fim
 // do body) — app.js apaga as UTMs da URL, entao quem le depois dele nao ve a
 // origem. Arquivo separado, e nao inline, para ser cacheado entre paginas.
-const TELEMETRIA_JS = '<script defer src="/telemetry-client.js"></' + 'script>';
+// O arquivo fica 7 dias em cache: mudou o comportamento, sobe o ?v= (v=2 em
+// 05/12/2026, contagem de visitas sem depender do aviso de cookies).
+const TELEMETRIA_JS = '<script defer src="/telemetry-client.js?v=2"></' + 'script>';
 
 // Origem legivel da pagina, usada na mensagem pre-preenchida do WhatsApp
 // ("Olá! Vim pela página X") e nas props dos eventos. Reaproveita os rotulos

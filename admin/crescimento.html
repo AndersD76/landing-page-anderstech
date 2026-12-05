@@ -191,6 +191,7 @@ async function entrar(valor) {
   try {
     await api('/api/admin/canais?dias=1');
     sessionStorage.setItem('adminKey', chave);
+    try { localStorage.setItem('at_interno', '1'); } catch (e) {}   // contagem de visitas ignora o navegador do dono
     $('auth').style.display = 'none';
     $('app').style.display = 'block';
     carregar();

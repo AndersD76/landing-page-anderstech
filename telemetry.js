@@ -39,8 +39,22 @@ export const EVENTOS = new Set([
 
 // Flag própria, independente do NODE_ENV que liga o GA4: a telemetria roda em
 // dev E em produção. O gate de consentimento (LGPD) é aplicado no cliente,
-// antes de qualquer envio — ver telemetry-client.js.
+// antes de qualquer envio — ver telemetry-client.js. Exceção desde 05/12/2026:
+// o page_view sai sem depender do aviso (contagem de visitas sem cookie e sem
+// dado pessoal: só a página e um número aleatório da aba).
 export const ATIVA = process.env.TELEMETRY_ENABLED !== 'false';
+
+// Robô não é visita. Os que não executam JS nunca chegam aqui; este filtro pega
+// os que executam (navegador headless, Lighthouse, pré-visualização de link,
+// agentes de IA) e quem posta direto com biblioteca HTTP. "cubot" é marca de
+// celular Android: sem a exceção, o /bot/ contava gente como robô.
+const ROBO_UA = /(?<!cu)bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|facebookcatalog|meta-externalagent|google-|-google|googleother|(chatgpt|claude|perplexity|mistralai)-user|anthropic|bytespider|ia_archiver|ptst\/|gtmetrix|pingdom|uptime|phantomjs|curl\/|wget|python|httpx|aiohttp|go-http-client|java\/|okhttp|axios|node-fetch|undici|libwww|scrapy|postman/i;
+
+/** Agente sem user-agent também conta como robô: navegador de gente sempre manda. */
+export function ehRobo(ua) {
+  const u = String(ua || '').trim();
+  return !u || u === 'node' || ROBO_UA.test(u);
+}
 
 const MAX_LOTE = 20;           // eventos por requisição
 const MAX_TEXTO = 200;         // caracteres por campo de texto
@@ -80,6 +94,18 @@ function limparProps(props) {
   return limpo;
 }
 
+// Caminho público que termina num identificador de pessoa: o código do
+// certificado abre a página com o nome do aluno, e a origem legível da página
+// (inject.js, origemDe) repete o código. Grava só o tipo de página. As outras
+// rotas com segredo (/parceiro/<token>, /sair/<token>) já chegam sem ele.
+const ROTAS_COM_ID = [[/^\/ead\/certificado\/[^/]+$/, '/ead/certificado', 'Certificado']];
+function semIdentificador(props) {
+  for (const [re, rota, rotulo] of ROTAS_COM_ID) {
+    if (typeof props.path === 'string' && re.test(props.path)) return { ...props, path: rota, origem: rotulo };
+  }
+  return props;
+}
+
 // Relógio do cliente não é confiável: aceita o ts enviado (preserva a ORDEM dos
 // eventos de um lote que só foi despachado depois do consentimento), mas rejeita
 // futuro e passado remoto, que só poluiriam a série temporal.
@@ -108,7 +134,10 @@ export function normalizar(bruto) {
     : null;
 
   return {
-    ts: carimbo(bruto.ts),
+    // page_view sai na hora em que a página abre (não espera consentimento):
+    // o relógio do servidor é o certo. Com o do cliente, celular com hora
+    // errada jogava a visita para o dia anterior na contagem diária.
+    ts: event === 'page_view' ? new Date().toISOString() : carimbo(bruto.ts),
     app: APP,
     event,
     anonymous_id,
@@ -118,7 +147,7 @@ export function normalizar(bruto) {
     utm_medium: texto(bruto.utm_medium, 120),
     utm_campaign: texto(bruto.utm_campaign, 120),
     utm_content: texto(bruto.utm_content, 120),
-    props: limparProps(bruto.props),
+    props: semIdentificador(limparProps(bruto.props)),
   };
 }
 
@@ -159,9 +188,19 @@ async function vincularPessoa(sql, anonymousId, pid) {
   return r.count ?? 0;
 }
 
-export async function registrar(sql, brutos) {
-  if (!ATIVA) return { gravados: 0, desativada: true };
+/**
+ * Eventos que entram. `logado`: aluno do EAD ou usuário do portal com sessão
+ * aberta — navegação de quem já é cliente não é visita, então o page_view dele
+ * não entra na contagem (os demais eventos seguem como antes).
+ */
+export function eventosAceitos(brutos, { logado = false } = {}) {
   const eventos = normalizarLote(brutos);
+  return logado ? eventos.filter(e => e.event !== 'page_view') : eventos;
+}
+
+export async function registrar(sql, brutos, opcoes = {}) {
+  if (!ATIVA) return { gravados: 0, desativada: true };
+  const eventos = eventosAceitos(brutos, opcoes);
   if (!eventos.length) return { gravados: 0 };
 
   const gravados = await entregar(sql, eventos);

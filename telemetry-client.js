@@ -11,10 +11,12 @@
   var K_ANON = "at_anonymous_id";
   var K_UTM = "at_utm";
   var K_LANDING = "at_landing";
-  var K_SESSAO = "at_sessao";           // {id, visto} — fecha por inatividade
+  var K_SESSAO = "at_aba";              // {id, visto} na sessionStorage — some ao fechar a aba
+  var K_SESSAO_ANTIGA = "at_sessao";    // ate 05/12/2026 a sessao vivia no localStorage
+  var K_INTERNO = "at_interno";         // gravado pelo painel /admin no navegador do Daniel
   var SESSAO_MS = 30 * 60 * 1000;       // 30 min, convenção de mercado
   var K_CONSENT = "at_cookie_consent";    // mesma chave do banner (inject.js)
-  var EVENTOS_UNICOS = { page_view: 1, case_view: 1 };
+  var EVENTOS_UNICOS = { page_view: 1, case_view: 1 };   // page_view sai por contarVisita
 
   /* ---------- storage tolerante (modo anônimo, cookie bloqueado) ---------- */
   function ls(k, v) {
@@ -24,11 +26,20 @@
       return v;
     } catch (e) { return null; }
   }
+  function ss(k, v) {
+    try {
+      if (v === undefined) return sessionStorage.getItem(k);
+      sessionStorage.setItem(k, v);
+      return v;
+    } catch (e) { return null; }
+  }
+  try { localStorage.removeItem(K_SESSAO_ANTIGA); } catch (e) {}
 
   /* ---------- consentimento ---------- */
-  // Antes da escolha: nada sai daqui e nada e persistido. Os eventos ficam na
-  // fila em memoria, na ordem em que aconteceram, e so partem se a pessoa
-  // aceitar — assim o primeiro page_view nao se perde por causa do banner.
+  // Antes da escolha: nada e persistido alem do numero aleatorio da aba
+  // (sessionStorage), e so o page_view sai (contagem de visitas, ver
+  // contarVisita). Os demais eventos ficam na fila em memoria, na ordem em que
+  // aconteceram, e so partem se a pessoa aceitar.
   function consentimento() {
     var v = ls(K_CONSENT);
     return v === "1" ? "sim" : v === "0" ? "nao" : "pendente";
@@ -88,15 +99,22 @@
      O anonymous_id e identificador de DISPOSITIVO e vive para sempre: sem
      sessao nao ha como calcular funil nem taxa sobre a etapa anterior, porque
      duas visitas em meses diferentes eram a mesma linha. A sessao fecha por
-     30 min de inatividade e e renovada a cada evento. */
-  var sessaoMemoria = null;
+     30 min de inatividade e e renovada a cada evento.
+     05/12/2026: a sessao e um numero aleatorio POR ABA, na sessionStorage (some
+     ao fechar a aba; nada em cookie nem localStorage), com ou sem consentimento.
+     E ela que conta as visitas (page_view sem depender do aviso). Antes vivia no
+     localStorage so depois do "sim": sem aceite, cada evento ganhava um id novo
+     e quase nenhuma visita chegava ao banco. */
+  var sessaoMemoria = null, vistoMemoria = 0;
   function sessaoId() {
     var agora = Date.now();
     var atual = null;
     try {
-      var cru = ls(K_SESSAO);
+      var cru = ss(K_SESSAO);
       if (cru) atual = JSON.parse(cru);
     } catch (e) { atual = null; }
+    // sessionStorage bloqueada: o id vale ao menos para a pagina inteira.
+    if (!atual && sessaoMemoria) atual = { id: sessaoMemoria, visto: vistoMemoria };
 
     if (!atual || !atual.id || !atual.visto || agora - atual.visto > SESSAO_MS) {
       atual = { id: novoId().replace(/-/g, "").slice(0, 32), visto: agora };
@@ -105,10 +123,16 @@
     }
 
     sessaoMemoria = atual.id;
-    if (consentimento() === "sim") {
-      try { ls(K_SESSAO, JSON.stringify(atual)); } catch (e) {}
-    }
+    vistoMemoria = atual.visto;
+    ss(K_SESSAO, JSON.stringify(atual));
     return atual.id;
+  }
+
+  // Visita do proprio Daniel nao e visita: painel /admin aberto nesta aba ou
+  // navegador marcado ao entrar no painel. O servidor tira quem esta logado no
+  // EAD ou no portal.
+  function interno() {
+    return !!(ss("adminKey") || ls(K_INTERNO) === "1");
   }
 
   /* ---------- pagina de entrada da sessao ---------- */
@@ -231,7 +255,10 @@
   function despachar() {
     clearTimeout(timer); timer = null;
     if (consentimento() !== "sim" || !fila.length) return;
-    var lote = fila.splice(0, 20);
+    postar(fila.splice(0, 20));
+  }
+
+  function postar(lote) {
     var corpo = JSON.stringify({ events: lote });
     // sendBeacon sobrevive a navegacao — clique em WhatsApp abre outra aba e a
     // pagina pode ser descartada antes de um fetch normal terminar.
@@ -241,6 +268,32 @@
     try {
       fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: corpo, keepalive: true }).catch(function () {});
     } catch (e) {}
+  }
+
+  /* ---------- contagem de visitas (sem depender do aviso) ----------
+     05/12/2026: o page_view ficava na fila ate o "sim" e quase ninguem aceita —
+     o banco tinha 1 a 5 sessoes por dia, quase todas do mesmo navegador. Agora
+     ele sai na hora, uma vez por carregamento. Sem consentimento leva SO a
+     pagina e o numero aleatorio da aba: sem cookie, sem id do aparelho, sem
+     origem (referrer e UTM so com o "sim", como antes). `contagem` marca a
+     linha que entra na contagem diaria de visitas (Prospecta). */
+  function contarVisita() {
+    if (jaEnviado.page_view || interno()) return;
+    jaEnviado.page_view = 1;
+    var com = consentimento() === "sim";
+    var props = { path: ROTA, origem: ORIGEM, contagem: "sem_cookie" };
+    if (com) props.referrer = String(document.referrer || "").slice(0, 200);
+    postar([{
+      event: "page_view",
+      ts: new Date().toISOString(),
+      anonymous_id: com ? anonId() : null,
+      session_id: sessaoId(),
+      utm_source: com ? utm.utm_source || null : null,
+      utm_medium: com ? utm.utm_medium || null : null,
+      utm_campaign: com ? utm.utm_campaign || null : null,
+      utm_content: com ? utm.utm_content || null : null,
+      props: props
+    }]);
   }
 
   /* ---------- links de WhatsApp: origem + UTM ---------- */
@@ -287,7 +340,10 @@
   function iniciar() {
     gravarAttr();
     enriquecerTodos();
-    enfileirar("page_view", { path: ROTA, origem: ORIGEM, referrer: String(document.referrer || "").slice(0, 200) });
+    // Pagina pre-carregada pelo Chrome (previsao da barra de endereco) roda JS
+    // sem ninguem ver: so conta quando ela aparece de fato.
+    if (document.prerendering) document.addEventListener("prerenderingchange", contarVisita, { once: true });
+    else contarVisita();
     if (ROTA.indexOf("/cases/") === 0) {
       enfileirar("case_view", { path: ROTA, slug: ROTA.replace("/cases/", "") });
     }
@@ -308,6 +364,9 @@
       // Aceitou depois de navegar: grava a pagina de entrada agora, senao a
       // atribuicao se perde na proxima navegacao.
       if (!ls(K_LANDING)) ls(K_LANDING, LANDING);
+      // Idem a campanha: o page_view desta pagina ja saiu sem ela (antes do
+      // "sim"); sem isto as proximas paginas da sessao tambem sairiam.
+      if (JSON.stringify(utm) !== "{}" && !ls(K_UTM)) ls(K_UTM, JSON.stringify(utm));
       gravarAttr();
       despachar();
     }

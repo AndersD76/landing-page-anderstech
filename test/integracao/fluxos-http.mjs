@@ -127,6 +127,21 @@ try {
 
   assert.equal((await post('/sair/' + 'f'.repeat(36), '', {})).status, 200);
 
+  // Contagem de visitas sem cookie: page_view de gente entra sem consentimento,
+  // de robô (mesmo executando JS) não; o painel de tráfego enxerga a visita.
+  const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const HEADLESS = CHROME.replace('Chrome/', 'HeadlessChrome/');
+  const visita = (ua, sid) => post('/api/telemetry', { events: [{ event: 'page_view', anonymous_id: null, session_id: sid, props: { path: '/visita-teste', origem: 'Teste', contagem: 'sem_cookie' } }] }, { 'Content-Type': 'application/json', 'User-Agent': ua });
+  assert.equal((await visita(CHROME, 'abahumana00000000000000000000001')).status, 204);
+  assert.equal((await visita(CHROME, 'abahumana00000000000000000000001')).status, 204);   // 2a página, mesma aba
+  assert.equal((await visita(CHROME, 'abahumana00000000000000000000002')).status, 204);
+  assert.equal((await visita(HEADLESS, 'abarobo0000000000000000000000001')).status, 204);
+  assert.equal((await visita('', 'abarobo0000000000000000000000002')).status, 204);
+  const trafego = await (await get('/api/admin/trafego?dias=1')).json();
+  const pag = trafego.por_pagina.find(p => p.pagina === '/visita-teste');
+  assert.deepEqual([pag.pageviews, pag.sessoes], [3, 2], JSON.stringify(pag));
+  ok('contagem de visitas: 2 abas humanas e 3 páginas gravadas sem consentimento; robô e UA vazio fora');
+
   // Painel do Prospecta (growth/painel.js): só com a chave de serviço; ação = status de tarefa.
   const semChave = await (await fetch(B + '/admin/crescimento')).text();
   assert.doesNotMatch(semChave, /Decisões e tarefas/);

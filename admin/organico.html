@@ -114,7 +114,7 @@ async function pintar() {
 }
 async function entrar(v) {
   chave = (v !== undefined ? v : $('chave').value).trim();
-  try { dados = await api('/api/admin/organico/visao'); sessionStorage.setItem('adminKey', chave); $('auth').style.display = 'none'; $('app').style.display = 'block'; pintar(); }
+  try { dados = await api('/api/admin/organico/visao'); sessionStorage.setItem('adminKey', chave); try { localStorage.setItem('at_interno', '1'); } catch (e) {} $('auth').style.display = 'none'; $('app').style.display = 'block'; pintar(); }
   catch { $('erro').style.display = 'block'; }
 }
 document.addEventListener('click', async (e) => {
