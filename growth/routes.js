@@ -89,7 +89,7 @@ const EVENTOS_FEED = ['lead_captured', 'checkout_started', 'payment_succeeded'];
 async function conversoesDoFeed() {
   return sql`
     SELECT event_id, evento, ts, valor, atribuicao FROM conversoes
-     WHERE consent_marketing = TRUE AND evento = ANY(${EVENTOS_FEED})
+     WHERE consent_marketing = TRUE AND evento = ANY(${EVENTOS_FEED}) AND estornada_em IS NULL
        AND ts > NOW() - INTERVAL '89 days'
      ORDER BY ts`;
 }
@@ -104,7 +104,7 @@ async function dadosCanais(dias) {
                COUNT(*) FILTER (WHERE evento = 'checkout_started')::int AS checkouts,
                COUNT(*) FILTER (WHERE evento = 'payment_succeeded')::int AS vendas,
                COALESCE(SUM(valor) FILTER (WHERE evento = 'payment_succeeded'), 0)::float AS receita
-          FROM conversoes WHERE ts > NOW() - (${dias} || ' days')::interval GROUP BY 1`,
+          FROM conversoes WHERE ts > NOW() - (${dias} || ' days')::interval AND estornada_em IS NULL GROUP BY 1`,
     sql`SELECT canal, COALESCE(SUM(custo), 0)::float AS custo, COALESCE(SUM(cliques), 0)::int AS cliques,
                COALESCE(SUM(impressoes), 0)::int AS impressoes
           FROM custos_midia WHERE dia > (NOW() - (${dias} || ' days')::interval)::date GROUP BY 1`,
@@ -115,13 +115,13 @@ async function dadosCanais(dias) {
                COUNT(*) FILTER (WHERE evento = 'lead_captured')::int AS leads,
                COUNT(*) FILTER (WHERE evento = 'payment_succeeded')::int AS vendas,
                COALESCE(SUM(valor) FILTER (WHERE evento = 'payment_succeeded'), 0)::float AS receita
-          FROM conversoes WHERE ts > NOW() - (${dias} || ' days')::interval
+          FROM conversoes WHERE ts > NOW() - (${dias} || ' days')::interval AND estornada_em IS NULL
          GROUP BY 1 ORDER BY receita DESC, leads DESC LIMIT 25`,
     sql`SELECT to_char(date_trunc('day', ts), 'YYYY-MM-DD') AS dia, COALESCE(canal, 'sem registro') AS canal,
                COUNT(*) FILTER (WHERE evento = 'lead_captured')::int AS leads,
                COUNT(*) FILTER (WHERE evento = 'payment_succeeded')::int AS vendas,
                COALESCE(SUM(valor) FILTER (WHERE evento = 'payment_succeeded'), 0)::float AS receita
-          FROM conversoes WHERE ts > NOW() - (${dias} || ' days')::interval
+          FROM conversoes WHERE ts > NOW() - (${dias} || ' days')::interval AND estornada_em IS NULL
          GROUP BY 1, 2 ORDER BY 1, 2`,
   ]);
   const mapa = new Map();
@@ -285,7 +285,7 @@ export function router({ adminAuth, send404 }) {
       const [cl, lista, vendas] = await Promise.all([
         sql`SELECT COUNT(*)::int AS n FROM parceiro_cliques WHERE parceiro_id = ${p.id}`,
         sql`SELECT created_at, status FROM leads WHERE parceiro_codigo = ${p.codigo} AND source <> 'parceiro_cadastro' ORDER BY created_at DESC LIMIT 100`,
-        sql`SELECT COUNT(*)::int AS n FROM conversoes WHERE parceiro_codigo = ${p.codigo} AND evento = 'payment_succeeded'`,
+        sql`SELECT COUNT(*)::int AS n FROM conversoes WHERE parceiro_codigo = ${p.codigo} AND evento = 'payment_succeeded' AND estornada_em IS NULL`,
       ]);
       res.set('Cache-Control', 'no-store');
       res.set('X-Robots-Tag', 'noindex, nofollow');
@@ -367,7 +367,7 @@ export function router({ adminAuth, send404 }) {
         SELECT canal, COALESCE(atribuicao->'lt'->>'utm_campaign', '') AS campanha,
                COUNT(*) FILTER (WHERE evento = 'lead_captured')::int AS leads,
                COUNT(*) FILTER (WHERE evento = 'payment_succeeded')::int AS vendas
-          FROM conversoes WHERE ts > NOW() - (${dia} || ' days')::interval GROUP BY 1, 2`;
+          FROM conversoes WHERE ts > NOW() - (${dia} || ' days')::interval AND estornada_em IS NULL GROUP BY 1, 2`;
       const campanhas = camp.map(c => {
         const m = conv.find(x => x.canal === c.canal && x.campanha === c.campanha) || {};
         // A campanha do custo é o ID (utm_campaign={campaignid}). O tipo sai do
@@ -392,8 +392,8 @@ export function router({ adminAuth, send404 }) {
         SELECT p.id, p.codigo, p.token, p.nome, p.empresa, p.tipo, p.email, p.telefone, p.cidade, p.status, p.created_at,
                (SELECT COUNT(*) FROM parceiro_cliques c WHERE c.parceiro_id = p.id)::int AS cliques,
                (SELECT COUNT(*) FROM leads l WHERE l.parceiro_codigo = p.codigo AND l.source <> 'parceiro_cadastro')::int AS leads,
-               (SELECT COUNT(*) FROM conversoes v WHERE v.parceiro_codigo = p.codigo AND v.evento = 'payment_succeeded')::int AS vendas,
-               (SELECT COALESCE(SUM(valor), 0) FROM conversoes v WHERE v.parceiro_codigo = p.codigo AND v.evento = 'payment_succeeded')::float AS receita
+               (SELECT COUNT(*) FROM conversoes v WHERE v.parceiro_codigo = p.codigo AND v.evento = 'payment_succeeded' AND v.estornada_em IS NULL)::int AS vendas,
+               (SELECT COALESCE(SUM(valor), 0) FROM conversoes v WHERE v.parceiro_codigo = p.codigo AND v.evento = 'payment_succeeded' AND v.estornada_em IS NULL)::float AS receita
           FROM parceiros p ORDER BY p.created_at DESC LIMIT 300`;
       res.json(rows);
     } catch (err) {

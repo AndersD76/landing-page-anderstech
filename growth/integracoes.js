@@ -137,7 +137,7 @@ export async function despacharGoogle(sql, contatoDe, { fetchImpl = fetch } = {}
   for (const evento of Object.keys(ACAO_GOOGLE)) {
     if (!env(ACAO_GOOGLE[evento])) continue;
     const pend = await sql`
-      SELECT * FROM conversoes WHERE consent_marketing = TRUE AND evento = ${evento} AND NOT (envios ? 'google')
+      SELECT * FROM conversoes WHERE consent_marketing = TRUE AND evento = ${evento} AND NOT (envios ? 'google') AND estornada_em IS NULL
          AND ts > NOW() - INTERVAL '89 days' ORDER BY ts LIMIT 200`;
     if (!pend.length) continue;
     const pares = [];
@@ -192,7 +192,7 @@ export function eventoUet(c, contato = {}) {
 export async function despacharMicrosoft(sql, contatoDe, { fetchImpl = fetch } = {}) {
   if (!sql || !uetConfigurado()) return { enviados: 0, motivo: 'sem credencial' };
   const pend = await sql`
-    SELECT * FROM conversoes WHERE consent_marketing = TRUE AND NOT (envios ? 'microsoft')
+    SELECT * FROM conversoes WHERE consent_marketing = TRUE AND NOT (envios ? 'microsoft') AND estornada_em IS NULL
        AND ts > NOW() - INTERVAL '89 days' ORDER BY ts LIMIT 500`;
   const pares = [];
   for (const c of pend) pares.push([c, eventoUet(c, await contatoDe(c))]);

@@ -318,7 +318,7 @@ fetch('/api/iscas/${esc(i.id)}',{method:'POST',headers:{'Content-Type':'applicat
       sql`SELECT * FROM seo_ondas ORDER BY publicada_em DESC LIMIT 20`,
       Promise.resolve({ gsc: gscConfigurado(), ga4: ga4Configurado(), bing: bingConfigurado(), serp: serpConfigurado(), llm: producaoAtiva() }),
     ]);
-    const receita = await sql`SELECT COALESCE(atribuicao->'ft'->>'landing','-') AS pagina, COUNT(*)::int AS vendas, COALESCE(SUM(valor),0)::float AS receita FROM conversoes WHERE evento = 'payment_succeeded' GROUP BY 1 ORDER BY 3 DESC LIMIT 20`;
+    const receita = await sql`SELECT COALESCE(atribuicao->'ft'->>'landing','-') AS pagina, COUNT(*)::int AS vendas, COALESCE(SUM(valor),0)::float AS receita FROM conversoes WHERE evento = 'payment_succeeded' AND estornada_em IS NULL GROUP BY 1 ORDER BY 3 DESC LIMIT 20`;
     const consultas = await sql`SELECT cluster, tipo_pagina, status, COUNT(*)::int AS n FROM seo_consultas WHERE fonte <> 'semente-ac' GROUP BY 1, 2, 3`;
     const serp = await sql`SELECT consulta, posicao_nossa, ai_overview, citados FROM seo_serp WHERE dia = (SELECT MAX(dia) FROM seo_serp) LIMIT 50`;
     return { base, porTipo, gscPaginas: gscCluster, oportunidades: oport, semImpressao: semImp, crawlers: crawl, leadsIA: ia, funilIscas: funil, topLeads: top, topReceita: receita, anotacoes: anot, ondas, integracoes: integra, consultas, serp };

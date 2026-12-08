@@ -25,7 +25,7 @@ import { CONTRATO_VERSAO, contratoHTML, contratoPDF, contratadaCompleta } from '
 import { injectShared } from '../inject.js';
 import { EMPRESA } from '../config/empresa.js';
 import { consultoriaNovoPedido, consultoriaPagoAnders, consultoriaPagoCliente, consultoriaStatus } from '../emails.js';
-import { registrarConversao } from '../growth/conversoes.js';
+import { registrarConversao, estornarConversao } from '../growth/conversoes.js';
 import { origemDoLead, registrarLeadDeOrigem, marcarLeadGanho } from '../growth/leads.js';
 import { pagamentoConfere } from '../growth/pagamento.js';
 import { aoCheckout, aoCobrancaVencida, aoConsultoriaPaga } from '../growth/mensageria.js';
@@ -388,6 +388,10 @@ export async function tratarWebhookConsultoria(event, payment) {
     }
     return true;
   }
+
+  // Estorno e chargeback desfazem a venda no livro de conversões, inclusive o
+  // estorno em andamento de pedido que continua "aprovado" (regra logo abaixo).
+  await estornarConversao(sql, { refTipo: 'consultoria_pedido', refId: p.id, status });
 
   if (revoga) {
     await sql`UPDATE consultoria_pedidos SET status = ${status} WHERE id = ${p.id}`;
