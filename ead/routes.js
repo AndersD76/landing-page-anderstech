@@ -15,7 +15,8 @@ import { tratarWebhookConsultoria } from '../consultoria/routes.js';
 import { registrarConversao } from '../growth/conversoes.js';
 import { origemDoLead, registrarLeadDeOrigem } from '../growth/leads.js';
 import { pagamentoConfere } from '../growth/pagamento.js';
-import { aoCheckout, aoCobrancaVencida } from '../growth/mensageria.js';
+import { aoCheckout, aoCobrancaVencida, aoConcluirAulaGratis } from '../growth/mensageria.js';
+import { acessoAula, primeiraAula, bloquearAlemDaPrimeira, resumoDoCurso, nivelDeAcesso, destinoInterno } from './aula-gratis.js';
 import { criarToken, consumirToken, emailReset } from '../db/senha.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -32,7 +33,7 @@ const router = Router();
 // Launch promotion — data parametrizada em promo.js (env EAD_PROMO_FIM)
 // ═══════════════════════════════════════════════════════════════════
 import { PROMO, promoAtiva } from '../promo.js';
-import { renderGrade, renderDetalhe, injetar, schemaCursos, renderAulaGratis, cssDaAula, faqCursoJsonLd } from './render.js';
+import { renderGrade, renderDetalhe, injetar, schemaCursos, renderAulaGratis, cssDaAula, headDoCurso, TEXTO_GARANTIA } from './render.js';
 import { podeReembolsar } from './garantia.js';
 
 // ═══════════════════════════════════════════════════════════════════
@@ -277,6 +278,31 @@ router.get('/ead/api/my-courses', requireEadAuth, async (req, res) => {
   }
 });
 
+// Cursos que o aluno ainda não comprou, com a aula grátis feita ou por fazer
+// ("Meus cursos"): sem isto, quem criou a conta pela aula grátis e voltou outro
+// dia via a lista vazia e não achava a aula.
+router.get('/ead/api/aulas-gratis', requireEadAuth, async (req, res) => {
+  if (!sql) return res.json([]);
+  try {
+    const userId = req.session.eadUser.id;
+    const cursos = await sql`
+      SELECT c.slug, c.titulo, c.carga_horaria, c.preco, c.preco_original,
+        (SELECT COUNT(*)::int FROM ead_lessons l JOIN ead_modules m ON l.module_id = m.id WHERE m.course_id = c.id) AS total_aulas,
+        COALESCE((SELECT p.completed FROM ead_progress p WHERE p.user_id = ${userId} AND p.lesson_id = (
+          SELECT l2.id FROM ead_lessons l2 JOIN ead_modules m2 ON m2.id = l2.module_id
+           WHERE m2.course_id = c.id ORDER BY m2.ordem, m2.id, l2.ordem, l2.id LIMIT 1)), false) AS aula1_concluida
+      FROM ead_courses c
+      WHERE c.ativo = true
+        AND NOT EXISTS (SELECT 1 FROM ead_enrollments e WHERE e.user_id = ${userId} AND e.course_id = c.id AND e.revogada_em IS NULL)
+      ORDER BY c.ordem
+    `;
+    res.json(cursos.filter(c => c.total_aulas > 0));
+  } catch (err) {
+    console.error('EAD aulas-gratis error:', err.message);
+    res.status(500).json({ error: 'Erro ao buscar cursos' });
+  }
+});
+
 router.get('/ead/api/player/:courseSlug', requireEadAuth, async (req, res) => {
   if (!sql) return res.status(404).json({ error: 'Curso não encontrado' });
   try {
@@ -288,19 +314,32 @@ router.get('/ead/api/player/:courseSlug', requireEadAuth, async (req, res) => {
     const course = courses[0];
 
     const enrolled = await sql`SELECT id FROM ead_enrollments WHERE user_id = ${userId} AND course_id = ${course.id} AND revogada_em IS NULL`;
-    if (!enrolled.length) return res.status(403).json({ error: 'Você não está matriculado neste curso' });
+    // Sem matrícula, curso ativo abre só a 1ª aula (ead/aula-gratis.js).
+    const acesso = nivelDeAcesso({ matriculado: enrolled.length > 0, ehPrimeira: true, cursoAtivo: course.ativo });
+    if (!acesso) return res.status(403).json({ error: 'Você não está matriculado neste curso' });
 
+    // Ordem com desempate por id: a mesma de acessoAula, que decide qual é a 1ª aula.
     const modules = await sql`
       SELECT m.*,
         (SELECT json_agg(json_build_object(
           'id', l.id, 'slug', l.slug, 'titulo', l.titulo, 'duracao', l.duracao, 'ordem', l.ordem,
           'entregavel_titulo', l.entregavel_titulo,
           'completed', COALESCE((SELECT p.completed FROM ead_progress p WHERE p.user_id = ${userId} AND p.lesson_id = l.id), false)
-        ) ORDER BY l.ordem) FROM ead_lessons l WHERE l.module_id = m.id) AS aulas
-      FROM ead_modules m WHERE m.course_id = ${course.id} ORDER BY m.ordem
+        ) ORDER BY l.ordem, l.id) FROM ead_lessons l WHERE l.module_id = m.id) AS aulas
+      FROM ead_modules m WHERE m.course_id = ${course.id} ORDER BY m.ordem, m.id
     `;
 
-    res.json({ course, modules });
+    if (acesso === 'aula-gratis') {
+      // Títulos e durações das aulas bloqueadas já são públicos (ementa da página
+      // do curso); conteúdo, só pela rota da aula, que confere o acesso de novo.
+      const modulos = bloquearAlemDaPrimeira(modules);
+      return res.json({
+        course, modules: modulos, acesso,
+        oferta: { ...resumoDoCurso(modulos), preco: course.preco, preco_original: course.preco_original,
+          carga_horaria: course.carga_horaria, garantia: TEXTO_GARANTIA },
+      });
+    }
+    res.json({ course, modules, acesso });
   } catch (err) {
     console.error('EAD player error:', err);
     res.status(500).json({ error: 'Erro ao carregar curso' });
@@ -313,6 +352,11 @@ router.get('/ead/api/lesson/:lessonId', requireEadAuth, async (req, res) => {
     const userId = req.session.eadUser.id;
     const lessonId = parseInt(req.params.lessonId, 10);
 
+    // Matrícula abre todas; sem ela, só a 1ª aula de curso ativo (ead/aula-gratis.js).
+    const acesso = await acessoAula(sql, userId, lessonId);
+    if (!acesso.existe) return res.status(404).json({ error: 'Aula não encontrada' });
+    if (!acesso.nivel) return res.status(403).json({ error: 'Você não está matriculado neste curso' });
+
     const lessons = await sql`
       SELECT l.*, m.course_id, m.titulo AS module_titulo
       FROM ead_lessons l JOIN ead_modules m ON l.module_id = m.id
@@ -321,24 +365,24 @@ router.get('/ead/api/lesson/:lessonId', requireEadAuth, async (req, res) => {
     if (!lessons.length) return res.status(404).json({ error: 'Aula não encontrada' });
     const lesson = lessons[0];
 
-    const enrolled = await sql`SELECT id FROM ead_enrollments WHERE user_id = ${userId} AND course_id = ${lesson.course_id} AND revogada_em IS NULL`;
-    if (!enrolled.length) return res.status(403).json({ error: 'Você não está matriculado neste curso' });
-
     const progress = await sql`SELECT completed FROM ead_progress WHERE user_id = ${userId} AND lesson_id = ${lessonId}`;
 
     const nav = await sql`
       SELECT l.id, l.titulo, l.ordem, m.ordem AS module_ordem
       FROM ead_lessons l JOIN ead_modules m ON l.module_id = m.id
       WHERE m.course_id = ${lesson.course_id}
-      ORDER BY m.ordem, l.ordem
+      ORDER BY m.ordem, m.id, l.ordem, l.id
     `;
     const idx = nav.findIndex(n => n.id === lessonId);
+    const gratis = acesso.nivel === 'aula-gratis';
     const prev = idx > 0 ? nav[idx - 1] : null;
-    const next = idx < nav.length - 1 ? nav[idx + 1] : null;
+    // Na aula grátis não há "próxima aula": o player mostra a oferta do curso.
+    const next = !gratis && idx < nav.length - 1 ? nav[idx + 1] : null;
 
     res.json({
       ...lesson,
       completed: progress[0]?.completed || false,
+      aula_gratis: gratis,
       prev: prev ? { id: prev.id, titulo: prev.titulo } : null,
       next: next ? { id: next.id, titulo: next.titulo } : null,
     });
@@ -356,23 +400,24 @@ router.post('/ead/api/lesson/:lessonId/complete', requireEadAuth, async (req, re
 
     // #36: era a unica rota da familia sem checagem de matricula. Mesmo padrao
     // de GET /ead/api/lesson/:lessonId e /ead/api/template/:lessonId.
-    const aula = await sql`
-      SELECT l.id, m.course_id FROM ead_lessons l
-      JOIN ead_modules m ON l.module_id = m.id WHERE l.id = ${lessonId}
-    `;
-    if (!aula.length) return res.status(404).json({ error: 'Aula não encontrada' });
-    const matriculado = await sql`
-      SELECT id FROM ead_enrollments
-      WHERE user_id = ${userId} AND course_id = ${aula[0].course_id} AND revogada_em IS NULL
-    `;
-    if (!matriculado.length) return res.status(403).json({ error: 'Você não está matriculado neste curso' });
+    const acesso = await acessoAula(sql, userId, lessonId);
+    if (!acesso.existe) return res.status(404).json({ error: 'Aula não encontrada' });
+    if (!acesso.nivel) return res.status(403).json({ error: 'Você não está matriculado neste curso' });
 
     await sql`
       INSERT INTO ead_progress (user_id, lesson_id, completed, completed_at)
       VALUES (${userId}, ${lessonId}, true, NOW())
-      ON CONFLICT (user_id, lesson_id) DO UPDATE SET completed = true, completed_at = NOW()
+      ON CONFLICT (user_id, lesson_id) DO UPDATE SET completed = true, completed_at = COALESCE(ead_progress.completed_at, NOW())
     `;
-    res.json({ ok: true });
+    // A data da 1ª conclusão fica: é o "usou" do Prospecta (menor completed_at do
+    // aluno), e reconcluir a mesma aula empurrava essa data para frente.
+    // Concluiu a aula grátis sem ter comprado: e-mail com o curso completo em 24 h
+    // (growth/mensageria.js). Um por pessoa e curso; a compra antes disso cancela.
+    if (acesso.nivel === 'aula-gratis') {
+      await aoConcluirAulaGratis(sql, { userId, courseId: acesso.courseId, email: req.session.eadUser.email })
+        .catch(e => console.error('[aula-gratis] agendar e-mail:', e.message));
+    }
+    res.json({ ok: true, aula_gratis: acesso.nivel === 'aula-gratis' });
   } catch (err) {
     console.error('EAD complete error:', err);
     res.status(500).json({ error: 'Erro ao salvar progresso' });
@@ -496,16 +541,11 @@ router.get('/ead/api/template/:lessonId', requireEadAuth, async (req, res) => {
     const userId = req.session.eadUser.id;
     const lessonId = parseInt(req.params.lessonId);
 
-    // C5: checagem de matricula (mesmo padrao de GET /ead/api/lesson/:lessonId)
-    const lessonCheck = await sql`
-      SELECT l.id, m.course_id
-      FROM ead_lessons l JOIN ead_modules m ON l.module_id = m.id
-      WHERE l.id = ${lessonId}
-    `;
-    if (!lessonCheck.length) return res.status(404).json({ error: 'Aula não encontrada' });
-
-    const enrolled = await sql`SELECT id FROM ead_enrollments WHERE user_id = ${userId} AND course_id = ${lessonCheck[0].course_id} AND revogada_em IS NULL`;
-    if (!enrolled.length) return res.status(403).json({ error: 'Você não está matriculado neste curso' });
+    // C5: checagem de matricula (mesmo padrao de GET /ead/api/lesson/:lessonId).
+    // O modelo da aula grátis vem junto com ela.
+    const acesso = await acessoAula(sql, userId, lessonId);
+    if (!acesso.existe) return res.status(404).json({ error: 'Aula não encontrada' });
+    if (!acesso.nivel) return res.status(403).json({ error: 'Você não está matriculado neste curso' });
 
     const rows = await sql`
       SELECT l.titulo AS lesson_titulo, l.conteudo,
@@ -1257,16 +1297,9 @@ router.put('/ead/api/lesson/:lessonId/nota', requireEadAuth, async (req, res) =>
     const idx = parseInt(req.body?.idx, 10) || 0;
     const conteudo = String(req.body?.conteudo ?? '').slice(0, 20000);
 
-    const aula = await sql`
-      SELECT l.id, m.course_id FROM ead_lessons l
-      JOIN ead_modules m ON l.module_id = m.id WHERE l.id = ${lessonId}
-    `;
-    if (!aula.length) return res.status(404).json({ error: 'Aula não encontrada' });
-    const mat = await sql`
-      SELECT id FROM ead_enrollments
-      WHERE user_id = ${userId} AND course_id = ${aula[0].course_id} AND revogada_em IS NULL
-    `;
-    if (!mat.length) return res.status(403).json({ error: 'Você não está matriculado neste curso' });
+    const acesso = await acessoAula(sql, userId, lessonId);
+    if (!acesso.existe) return res.status(404).json({ error: 'Aula não encontrada' });
+    if (!acesso.nivel) return res.status(403).json({ error: 'Você não está matriculado neste curso' });
 
     await sql`
       INSERT INTO ead_notes (user_id, lesson_id, idx, conteudo, updated_at)
@@ -1340,23 +1373,38 @@ router.get('/ead/cursos', async (req, res) => {
 // canonical, sem Open Graph e sem conteudo no HTML — tudo vinha por JS. Sao as
 // paginas de produto: agora as tags saem prontas do servidor, com preco no
 // schema Course/Offer (elegivel a rich result agora que o curso e pago).
-// 1ª aula aberta, sem cadastro (ead/render.js, 01/12/2026): ninguém provava antes de comprar.
+// 1ª aula grátis (ead/aula-gratis.js). Até 08/12/2026 esta página trazia a aula
+// inteira, sem cadastro; agora mostra o começo e leva à conta de aluno, onde a
+// aula inteira abre no player. Sem estado de login aqui: a página é cacheável.
 let cssAulaCache = null;
 router.get('/ead/curso/:slug/aula-gratis', async (req, res) => {
   if (!sql || !/^[a-z0-9-]{2,80}$/.test(req.params.slug)) return res.redirect('/ead/cursos');
   try {
     const cursos = await sql`SELECT * FROM ead_courses WHERE slug = ${req.params.slug} AND ativo = true`;
     if (!cursos.length) return res.status(404).type('html').send(injectShared(readFileSync(join(dirname(__dirname), 'pages', '404.html'), 'utf8'), req.path));
-    const aulas = await sql`SELECT l.titulo, l.duracao, l.conteudo FROM ead_lessons l JOIN ead_modules m ON m.id = l.module_id
-                             WHERE m.course_id = ${cursos[0].id} ORDER BY m.ordem, l.ordem`;
-    if (!aulas.length) return res.redirect('/ead/curso/' + req.params.slug);
+    const [aula, total] = await Promise.all([
+      primeiraAula(sql, cursos[0].id),
+      sql`SELECT COUNT(*)::int AS n FROM ead_lessons l JOIN ead_modules m ON m.id = l.module_id WHERE m.course_id = ${cursos[0].id}`,
+    ]);
+    if (!aula) return res.redirect('/ead/curso/' + req.params.slug);
     if (!cssAulaCache) cssAulaCache = cssDaAula(readFileSync(join(__dirname, 'pages', 'player.html'), 'utf8'));
     res.set('Cache-Control', 'public, max-age=300').type('html')
-      .send(injectShared(renderAulaGratis(cursos[0], aulas[0], aulas.length, cssAulaCache, APP_URL), req.path));
+      .send(injectShared(renderAulaGratis(cursos[0], aula, total[0].n, cssAulaCache, APP_URL), req.path));
   } catch (err) {
     console.error('EAD aula grátis error:', err.message);
     res.redirect('/ead/curso/' + req.params.slug);
   }
+});
+
+// Porta única da aula grátis: todo botão "Fazer a 1ª aula grátis" vem para cá.
+// Logado vai direto ao player; sem login, ao cadastro, que volta para o player.
+// Assim as páginas que mostram o botão não dependem de quem está logado.
+router.get('/ead/curso/:slug/comecar', (req, res) => {
+  if (!/^[a-z0-9-]{2,80}$/.test(req.params.slug)) return res.redirect('/ead/cursos');
+  res.set('Cache-Control', 'no-store');
+  const player = '/ead/player/' + req.params.slug;
+  if (req.session?.eadUser) return res.redirect(302, player);
+  res.redirect(302, '/ead/registro?aula=' + req.params.slug + '&redirect=' + encodeURIComponent(player));
 });
 
 router.get('/ead/curso/:slug', async (req, res) => {
@@ -1366,8 +1414,10 @@ router.get('/ead/curso/:slug', async (req, res) => {
     let html = readFileSync(filePath, 'utf8');
 
     if (sql && /^[a-z0-9-]{2,80}$/.test(req.params.slug)) {
+      // preco_original, publico e prerequisito só apareciam depois do JavaScript.
       const rows = await sql`
-        SELECT titulo, subtitulo, descricao, objetivo, carga_horaria, preco, slug
+        SELECT id, titulo, subtitulo, descricao, objetivo, carga_horaria, preco, preco_original,
+               publico, prerequisito, slug
         FROM ead_courses WHERE slug = ${req.params.slug} AND ativo = true
       `;
       // Curso inexistente devolvia 200 com o HTML generico — soft 404, que faria
@@ -1378,61 +1428,39 @@ router.get('/ead/curso/:slug', async (req, res) => {
       }
       {
         const c = rows[0];
-        const e = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        const url = `${APP_URL}/ead/curso/${c.slug}`;
-        const titulo = `${c.titulo} — Curso online | Anders Tech`;
-        const desc = String(c.subtitulo || c.objetivo || c.descricao || '')
-          .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 158);
-
-        const schema = {
-          '@context': 'https://schema.org', '@type': 'Course',
-          name: c.titulo, description: desc, url,
-          provider: { '@type': 'Organization', name: 'Anders Tech', url: APP_URL },
-          inLanguage: 'pt-BR',
-          offers: {
-            '@type': 'Offer', price: Number(c.preco).toFixed(2), priceCurrency: 'BRL',
-            availability: 'https://schema.org/InStock', url, category: 'Paid',
-          },
-          hasCourseInstance: {
-            '@type': 'CourseInstance', courseMode: 'online',
-            courseWorkload: c.carga_horaria || undefined,
-          },
-        };
-
-        const head = `<meta name="description" content="${e(desc)}">`
-          + `<link rel="canonical" href="${url}">`
-          + '<meta property="og:type" content="website">'
-          + '<meta property="og:site_name" content="Anders Tech">'
-          + `<meta property="og:title" content="${e(titulo)}">`
-          + `<meta property="og:description" content="${e(desc)}">`
-          + `<meta property="og:url" content="${url}">`
-          + `<meta property="og:image" content="${APP_URL}/assets/og-image.png">`
-          + '<meta name="twitter:card" content="summary_large_image">'
-          + `<script type="application/ld+json">${JSON.stringify(schema)}</script>`
-          + (promoAtiva() ? '' : `<script type="application/ld+json">${faqCursoJsonLd()}</script>`);
-
-        html = html.replace(/<title>[^<]*<\/title>/, `<title>${e(titulo)}</title>`)
-                   .replace('</head>', head + '</head>');
-
         // O corpo também era só JavaScript: o <h1>, o preço e a ementa vinham
         // do navegador. Em página de PRODUTO isso significa quatro cursos
         // invisíveis para busca. Agora o conteúdo sai no primeiro byte.
         const linhas = await sql`
-          SELECT m.id AS modulo_id, m.titulo AS modulo, m.ordem AS modulo_ordem,
-                 l.titulo AS aula, l.duracao, l.entregavel_titulo, l.ordem AS aula_ordem
+          SELECT m.id AS modulo_id, m.titulo AS modulo, m.descricao AS modulo_descricao,
+                 l.titulo AS aula, l.duracao, l.entregavel_titulo
             FROM ead_modules m
             LEFT JOIN ead_lessons l ON l.module_id = m.id
-           WHERE m.course_id = (SELECT id FROM ead_courses WHERE slug = ${req.params.slug})
-           ORDER BY m.ordem, l.ordem
+           WHERE m.course_id = ${c.id}
+           ORDER BY m.ordem, m.id, l.ordem, l.id
         `;
         const porModulo = new Map();
         for (const r of linhas) {
-          if (!porModulo.has(r.modulo_id)) porModulo.set(r.modulo_id, { titulo: r.modulo, aulas: [] });
+          if (!porModulo.has(r.modulo_id)) porModulo.set(r.modulo_id, { titulo: r.modulo, descricao: r.modulo_descricao, aulas: [] });
           if (r.aula) porModulo.get(r.modulo_id).aulas.push({ titulo: r.aula, duracao: r.duracao, entregavel_titulo: r.entregavel_titulo });
         }
+        const modulos = [...porModulo.values()];
+
+        // Estado de quem está logado sai do servidor (antes o script refazia a
+        // página inteira no navegador). Por isso a resposta não é cacheada.
+        let matriculado = false;
+        if (req.session?.eadUser) {
+          const m = await sql`SELECT 1 FROM ead_enrollments WHERE user_id = ${req.session.eadUser.id} AND course_id = ${c.id} AND revogada_em IS NULL`;
+          matriculado = m.length > 0;
+          html = html.replace('<a href="/ead/login" id="navAuth">Entrar</a>', '<a href="/ead/meus-cursos" id="navAuth">Meus cursos</a>');
+        }
+
+        const { titulo, head } = headDoCurso(c, modulos, APP_URL, promoAtiva());
+        html = html.replace(/<title>[^<]*<\/title>/, `<title>${titulo.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</title>`)
+                   .replace('</head>', head + '</head>');
         html = injetar(html, '<div class="loading">Carregando curso...</div>',
-          renderDetalhe(c, [...porModulo.values()], promoAtiva()));
+          renderDetalhe(c, modulos, promoAtiva(), { matriculado }));
+        res.set('Cache-Control', 'private, no-cache');
       }
     }
     res.type('html').send(injectShared(html, req.path));
@@ -1441,12 +1469,14 @@ router.get('/ead/curso/:slug', async (req, res) => {
     res.redirect('/ead/cursos');
   }
 });
+// Já logado: segue para onde ia (só caminho interno), em vez de cair sempre em
+// "Meus cursos" — o botão da aula grátis manda o cadastro de volta ao player.
 router.get('/ead/login', (req, res) => {
-  if (req.session?.eadUser) return res.redirect('/ead/meus-cursos');
+  if (req.session?.eadUser) return res.redirect(destinoInterno(req.query.redirect));
   if (!sendEadPage('login.html', req, res)) res.redirect('/');
 });
 router.get('/ead/registro', (req, res) => {
-  if (req.session?.eadUser) return res.redirect('/ead/meus-cursos');
+  if (req.session?.eadUser) return res.redirect(destinoInterno(req.query.redirect));
   if (!sendEadPage('registro.html', req, res)) res.redirect('/');
 });
 router.get('/ead/meus-cursos', requireEadAuth, (req, res) => { if (!sendEadPage('meus-cursos.html', req, res)) res.redirect('/ead/cursos'); });

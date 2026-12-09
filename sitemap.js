@@ -65,12 +65,14 @@ const CORE_URLS = [
   ['/calculadora-roi-certificacao', '2026-07-12', 'monthly', '0.7'],
   ['/checklist-iso-9001', '2026-06-06', 'monthly', '0.7'],
 
-  // Cursos EAD
-  ['/ead/cursos', '2026-06-29', 'weekly', '0.9'],
-  ['/ead/curso/iso-9001-2015-interpretacao', '2026-06-29', 'monthly', '0.8'],
-  ['/ead/curso/auditor-interno-iso-9001', '2026-06-29', 'monthly', '0.8'],
-  ['/ead/curso/gestao-processos-indicadores', '2026-06-29', 'monthly', '0.8'],
-  ['/ead/curso/5s-pratica-industrial', '2026-06-29', 'monthly', '0.8'],
+  // Cursos EAD. 08/12/2026: as páginas dos cursos ganharam título de busca,
+  // certificado, avaliação e FAQ do curso (ead/render.js) e links das páginas
+  // de serviço e de cidade (ead/catalogo.js).
+  ['/ead/cursos', '2026-12-08', 'weekly', '0.9'],
+  ['/ead/curso/iso-9001-2015-interpretacao', '2026-12-08', 'monthly', '0.9'],
+  ['/ead/curso/auditor-interno-iso-9001', '2026-12-08', 'monthly', '0.9'],
+  ['/ead/curso/gestao-processos-indicadores', '2026-12-08', 'monthly', '0.9'],
+  ['/ead/curso/5s-pratica-industrial', '2026-12-08', 'monthly', '0.9'],
 
   // Glossário (índice)
   ['/glossario', GLOSSARIO_LASTMOD, 'weekly', '0.8'],

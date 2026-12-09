@@ -17,7 +17,7 @@ import { registrarLeadDeOrigem, origemDoLead } from './leads.js';
 import { METAS, decidir, relatorioMarkdown } from './regras.js';
 import { notifyNewLead } from '../emails.js';
 import { texto, normalizaEmail, emailValido, telefoneValido } from '../config/contato.js';
-import { processarFila, suprimir, sincronizarContas, iniciarSequencia, mudarStatusConta, roteiroLigacao, OBJECOES, outboundAtivo, reguaAtiva } from './mensageria.js';
+import { processarFila, suprimir, sincronizarContas, iniciarSequencia, mudarStatusConta, roteiroLigacao, OBJECOES, outboundAtivo, reguaAtiva, emailAulaGratisAtivo } from './mensageria.js';
 import { despacharGoogle, despacharMicrosoft, importarCustoGoogleAds, dataManagerConfigurado, uetConfigurado, adsCustoConfigurado } from './integracoes.js';
 import { whatsappConfigurado, assinaturaValida, mensagensDoPayload, registrarRecebidas } from './whatsapp.js';
 import { POSTS, PARCEIROS_ALVO, mensagemParceiro, FONTES } from './conteudo.js';
@@ -499,7 +499,7 @@ export function router({ adminAuth, send404 }) {
   r.get('/api/admin/operacao/estado', adminAuth, async (req, res) => {
     const ligado = (n) => !!process.env[n];
     const estado = {
-      outbound: outboundAtivo(), regua: reguaAtiva(), whatsapp: whatsappConfigurado(), meta: metaConfigurada(),
+      outbound: outboundAtivo(), regua: reguaAtiva(), aula_gratis: emailAulaGratisAtivo(), whatsapp: whatsappConfigurado(), meta: metaConfigurada(),
       google_data_manager: dataManagerConfigurado(), microsoft_uet: uetConfigurado(), google_ads_custo: adsCustoConfigurado(),
       feed_csv: ligado('CONVERSOES_FEED_SENHA'), resend: ligado('RESEND_API_KEY'),
       objecoes: OBJECOES, fontes_posts: FONTES,

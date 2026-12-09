@@ -161,8 +161,12 @@ test('IDOR: consultas de recurso do usuário filtram pelo dono', () => {
   assert.match(trecho('ead/routes.js', "'/ead/api/order/:orderId/status'"), /user_id = \$\{userId\}/);
   assert.match(trecho('ead/routes.js', "'/ead/api/my-orders'"), /user_id = \$\{userId\}/);
   assert.match(trecho('ead/routes.js', "'/ead/api/lesson/:lessonId/notas'"), /user_id = \$\{userId\}/);
-  assert.match(trecho('ead/routes.js', "'/ead/api/lesson/:lessonId/nota'"), /ead_enrollments[\s\S]*user_id = \$\{userId\}/);
-  assert.match(trecho('ead/routes.js', "router.get('/ead/api/lesson/:lessonId'"), /ead_enrollments WHERE user_id = \$\{userId\}/);
+  // Aula, conclusão, template e anotação: o acesso (matrícula, ou a 1ª aula grátis
+  // desde 08/12/2026) sai de acessoAula, com o id da sessão, antes de qualquer dado.
+  for (const rota of ["'/ead/api/lesson/:lessonId/nota'", "router.get('/ead/api/lesson/:lessonId'", "'/ead/api/lesson/:lessonId/complete'", "'/ead/api/template/:lessonId'"]) {
+    assert.match(trecho('ead/routes.js', rota, 900), /acessoAula\(sql, userId, lessonId\)[\s\S]*if \(!acesso\.nivel\) return res\.status\(403\)/, rota);
+  }
+  assert.match(trecho('ead/aula-gratis.js', 'export async function acessoAula'), /ead_enrollments e\s+WHERE e\.user_id = \$\{userId\} AND e\.course_id = m\.course_id AND e\.revogada_em IS NULL/);
   assert.match(trecho('portal/routes.js', "'/portal/api/atas/:id/pdf'"), /client_id = \$\{user\.id\}/);
   assert.match(trecho('portal/routes.js', "'/uploads/:filename'"), /dono\[0\]\.client_id !== user\.id/);
   assert.match(trecho('portal/routes.js', "'/portal/api/me/contratos'", 600), /client_id = \$\{/);

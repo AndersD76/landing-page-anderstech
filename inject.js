@@ -7,6 +7,7 @@ import { TERMOS_BY_SLUG } from './glossario/terms.js';
 import { casesPublicados, depoimentosPublicados, readoutPublicado } from './config/prova.js';
 import { classificarRota, iscaDoCluster } from './organico/taxonomia.js';
 import { blocoIsca, barraIscaCelular } from './organico/iscas.js';
+import { blocoCursos } from './ead/catalogo.js';
 
 // ── Google Analytics 4 (gtag.js) ──
 const GTAG_HTML = '<script async src=`https://www.googletagmanager.com/gtag/js?id=${EMPRESA.ga4}`></script>'
@@ -95,7 +96,10 @@ const STICKY_CTA = '<div class="sticky-cta" id="stickyCta">'
   + 'if(typeof plausible==="function")plausible(w?"whatsapp_sticky":"diagnosis_sticky")})}()</'
   + 'script>';
 
-const SKIP_LINK = '<a href="#main-content" class="skip-link">Pular para o conteúdo</a>';
+// O estilo vai junto: as telas do EAD (curso, cadastro, player, "Meus cursos") não
+// carregam /styles.css, e o link aparecia solto no topo da página (visto em 08/12/2026).
+const SKIP_LINK = '<style>.skip-link{position:absolute;top:-100%;left:16px;z-index:200;background:#0b1730;color:#fff;padding:12px 24px;font-size:.8125rem;transition:top .2s}.skip-link:focus{top:12px}</style>'
+  + '<a href="#main-content" class="skip-link">Pular para o conteúdo</a>';
 
 const BREADCRUMB_LABELS = {
   blog: 'Conteúdo',
@@ -419,8 +423,11 @@ export function injectShared(html, urlPath) {
   const limpo = IS_PROD ? html.replace(/<!--\s*(?:REVISAR|NOTA):[\s\S]*?-->\s*/g, '') : html;
   const base = fontesLocais(limpo);
   const isca = iscaDaPagina(urlPath, html);
+  // Páginas de serviço e de cidade indicam os cursos do assunto (ead/catalogo.js):
+  // até 08/12/2026 as páginas dos cursos não recebiam link de nenhuma delas.
+  const cursos = blocoCursos(urlPath);
   return base
-    .replace('<div id="shared-footer"></div>', isca.fim + '<div id="shared-footer"></div>' + isca.barra)
+    .replace('<div id="shared-footer"></div>', cursos + isca.fim + '<div id="shared-footer"></div>' + isca.barra)
     .replace('</head>', '<link rel="apple-touch-icon" href="/assets/favicon.png">'
       + metasTelemetria(urlPath, html) + breadcrumb
       // GA4 primeiro: define gtag() e o consent default antes de qualquer hit.

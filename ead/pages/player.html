@@ -384,6 +384,28 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
 .toast{position:fixed;bottom:24px;right:24px;background:var(--navy);color:#fff;padding:12px 20px;font-size:14px;opacity:0;transition:opacity .3s;z-index:100}
 .toast.show{opacity:1}
 
+/* Aula grátis (08/12/2026): sem matrícula, só a 1ª aula abre; as outras ficam
+   com cadeado e a oferta do curso completo aparece no fim da aula. */
+.free-bar{background:#fff7ed;border-bottom:1px solid #fed7aa;padding:10px 20px;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;font-size:14px;color:#7c2d12;flex-shrink:0}
+.free-bar a{background:var(--red);color:#fff;text-decoration:none;font-weight:700;padding:7px 16px;font-size:13px;white-space:nowrap}
+.sidebar .lesson-link.locked{color:#9ca3af;cursor:pointer}
+.sidebar .lesson-link.locked .check{border-color:#e5e7eb}
+.sidebar .lesson-link .lock{flex-shrink:0;color:#9ca3af}
+.sidebar .lesson-link .free-tag{font-family:var(--ff-mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;background:#dcfce7;color:#166534;padding:2px 6px;margin-left:auto;white-space:nowrap}
+.offer{max-width:720px;margin:0 auto;padding:40px 24px 60px}
+.offer-badge{display:inline-block;font-family:var(--ff-mono);font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#166534;background:#dcfce7;padding:5px 12px;margin-bottom:16px}
+.offer h1{font-size:clamp(22px,3vw,30px);color:var(--navy);line-height:1.25;margin-bottom:12px}
+.offer .offer-sub{font-size:16px;line-height:1.7;color:#374151;margin-bottom:20px}
+.offer ul{margin:0 0 24px 22px;font-size:15px;line-height:1.8;color:#374151}
+.offer-box{background:var(--card);border:2px solid var(--navy);padding:24px;text-align:center}
+.offer-price{font-size:34px;font-weight:700;color:var(--navy);margin:4px 0 16px}
+.offer-price s{font-size:16px;color:var(--mute);font-weight:400;margin-right:8px}
+.offer-buy{display:inline-block;background:var(--red);color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:15px 36px}
+.offer-buy:hover{background:#a52e32}
+.offer-mini{font-size:13px;color:#4b5563;margin-top:14px;line-height:1.6}
+.offer-links{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:24px;font-size:14px}
+.offer-links a,.offer-links button{color:var(--navy);font-weight:600;background:none;border:none;cursor:pointer;font-family:var(--ff-display);font-size:14px;text-decoration:underline;padding:0}
+
 @media(max-width:768px){
   .sidebar{position:fixed;left:-320px;top:0;bottom:0;z-index:50;transition:left .3s;box-shadow:4px 0 20px rgba(0,0,0,.15)}
   .sidebar.open{left:0}
@@ -392,7 +414,13 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
   .slide-viewport{padding:16px 20px 24px}
   .player-header .course-title{max-width:120px}
   .slide-dots{display:none}
+  /* O cabeçalho passava da tela no celular (496px em 390px): rolagem lateral no player. */
+  .player-header{padding:10px 12px;gap:8px}
+  .player-header img{height:34px;width:auto}
+  .player-header .progress-bar{margin:0 4px;min-width:24px}
+  .player-header .right a{padding:6px 4px}
 }
+@media(max-width:480px){.player-header .course-title{display:none}}
 </style>
 </head>
 <body>
@@ -408,6 +436,7 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
   <div class="right"><a href="/ead/meus-cursos">Meus cursos</a></div>
 </header>
 
+<div class="free-bar" id="freeBar" style="display:none"></div>
 <div class="player-body">
   <nav class="sidebar" id="sidebar"></nav>
   <main class="main-content" id="mainContent">
@@ -429,6 +458,9 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
   var slideIdx=0;
   var keyHandler=null;
   var showSlideFunc=null;
+  var gratis=false;   // aula grátis: sem matrícula, só a 1ª aula abre
+  function esc(v){if(v==null)return '';return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+  function fmt(v){return 'R$ '+Number(v).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
 
   window.addEventListener('pageshow',function(e){if(e.persisted)window.location.reload()});
   function showToast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show')},3000)}
@@ -442,8 +474,20 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
   }).then(function(data){
     if(!data||!data.course)return;
     courseData=data;
+    gratis=data.acesso==='aula-gratis';
     document.getElementById('courseTitle').textContent=data.course.titulo;
     document.title=data.course.titulo+' — Anders Tech EAD';
+    if(gratis){
+      var o=data.oferta||{};
+      var bar=document.getElementById('freeBar');
+      bar.innerHTML='<span>Aula grátis: a 1ª aula está aberta. As outras '+Math.max((o.total_aulas||1)-1,0)+' aulas liberam com a compra.</span>'
+        +'<a href="/ead/checkout/'+esc(slug)+'" data-cta-produto="ead-player-barra-'+esc(slug)+'">Comprar o curso</a>';
+      bar.style.display='flex';
+      renderSidebar();
+      var livre=primeiraLiberada();
+      if(livre)loadLesson(livre);else showOffer();
+      return;
+    }
     renderSidebar();
     var firstLesson=null;
     var allDone=true;
@@ -469,12 +513,15 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
         totalLessons++;
         if(l.completed)completedLessons++;
         if(l.id===currentLessonId)isOpen=true;
-        lessons+='<div class="lesson-link'+(l.id===currentLessonId?' active':'')+'" data-id="'+l.id+'">'
-          +'<span class="check'+(l.completed?' done':'')+'"></span>'
-          +'<span>'+l.titulo+'</span>'
-          +'<span class="dur">'+(l.duração||'')+'</span></div>';
+        var lock=l.bloqueada?'<svg class="lock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-label="Bloqueada"><rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>':'<span class="check'+(l.completed?' done':'')+'"></span>';
+        // "duração" com acento (correção em massa antiga) nunca existiu no objeto: a duração não aparecia.
+        lessons+='<div class="lesson-link'+(l.id===currentLessonId?' active':'')+(l.bloqueada?' locked':'')+'" data-id="'+l.id+'"'+(l.bloqueada?' data-bloqueada="1"':'')+'>'
+          +lock
+          +'<span>'+esc(l.titulo)+'</span>'
+          +(gratis&&!l.bloqueada?'<span class="free-tag">Grátis</span>':'<span class="dur">'+(l.duracao||'')+'</span>')+'</div>';
       });
-      html+='<div class="mod-header'+(isOpen||i===0?' open':'')+'>Módulo '+(i+1)+': '+m.titulo+'<span>'+(m.aulas?m.aulas.length:0)+' aulas</span></div>'
+      // A aspa do class não fechava: o cabeçalho do módulo sumia e o menu virava uma lista só.
+      html+='<div class="mod-header'+(isOpen||i===0?' open':'')+'">Módulo '+(i+1)+': '+esc(m.titulo)+'<span>'+(m.aulas?m.aulas.length:0)+' aulas</span></div>'
         +'<div class="mod-lessons"'+(isOpen||i===0?' style="display:block"':'')+'>'+lessons+'</div>';
     });
     sidebar.innerHTML=html;
@@ -483,8 +530,48 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
       el.addEventListener('click',function(){this.classList.toggle('open')});
     });
     sidebar.querySelectorAll('.lesson-link').forEach(function(el){
-      el.addEventListener('click',function(){loadLesson(parseInt(el.dataset.id));sidebar.classList.remove('open')});
+      el.addEventListener('click',function(){
+        sidebar.classList.remove('open');
+        if(el.dataset.bloqueada){showOffer();return}
+        loadLesson(parseInt(el.dataset.id));
+      });
     });
+  }
+
+  function primeiraLiberada(){
+    for(var m=0;m<courseData.modules.length;m++){
+      var aulas=courseData.modules[m].aulas||[];
+      for(var a=0;a<aulas.length;a++)if(!aulas[a].bloqueada)return aulas[a].id;
+    }
+    return null;
+  }
+
+  // Oferta do curso completo: no fim da aula grátis e ao clicar numa aula bloqueada.
+  function showOffer(){
+    if(keyHandler){document.removeEventListener('keydown',keyHandler);keyHandler=null}
+    var o=courseData.oferta||{}, c=courseData.course, livre=primeiraLiberada(), feita=false;
+    courseData.modules.forEach(function(m){(m.aulas||[]).forEach(function(a){if(a.id===livre&&a.completed)feita=true})});
+    currentLessonId=null;renderSidebar();
+    var itens=['<li>'+o.total_aulas+' aulas em '+o.total_modulos+' módulos'+(o.carga_horaria?', '+esc(o.carga_horaria)+' de carga horária':'')+'</li>'];
+    if(o.modelos)itens.push('<li>'+o.modelos+(o.modelos===1?' modelo':' modelos')+' para baixar</li>');
+    itens.push('<li>Exercícios dentro das aulas e avaliação final (aprovação com 70%)</li>');
+    itens.push('<li>Certificado de conclusão em PDF, com código de verificação</li>');
+    itens.push('<li>Acesso vitalício, no seu ritmo</li>');
+    main.style.overflow='auto';
+    main.innerHTML='<div class="offer">'
+      +(feita?'<div class="offer-badge">Aula grátis concluída</div>':'')
+      +'<h1>'+(feita?'Continue o curso ':'Esta aula faz parte do curso completo ')+esc(c.titulo)+'</h1>'
+      +'<p class="offer-sub">'+(feita?'Você concluiu a 1ª aula. ':'')+'Com a compra, todas as aulas abrem aqui mesmo, e o seu progresso continua de onde está.</p>'
+      +'<ul>'+itens.join('')+'</ul>'
+      +'<div class="offer-box">'
+      +'<div class="offer-price">'+(o.preco_original?'<s>'+fmt(o.preco_original)+'</s>':'')+fmt(o.preco)+'</div>'
+      +'<a class="offer-buy" href="/ead/checkout/'+esc(c.slug)+'" data-cta-produto="ead-player-oferta-'+esc(c.slug)+'">Comprar o curso completo</a>'
+      +'<p class="offer-mini">Pix, cartão ou boleto. '+esc(o.garantia||'')+'</p></div>'
+      +'<div class="offer-links">'+(livre?'<button type="button" id="offerRever">'+(feita?'Rever a 1ª aula':'Fazer a 1ª aula grátis')+'</button>':'')
+      +'<a href="/ead/curso/'+esc(c.slug)+'">Ver o conteúdo programático</a><a href="/ead/meus-cursos">Meus cursos</a></div></div>';
+    main.scrollTop=0;
+    var rv=document.getElementById('offerRever');
+    if(rv)rv.addEventListener('click',function(){loadLesson(livre)});
   }
 
   function allLessonsComplete(){
@@ -759,6 +846,7 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
                   (m.aulas||[]).forEach(function(a){if(a.id===id)a.completed=true});
                 });
                 renderSidebar();
+                if(gratis){setTimeout(showOffer,900);return}
                 if(l.next){
                   nextBtn.textContent=l.next.titulo+' →';
                   nextBtn.className='slide-btn';
@@ -775,6 +863,11 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
                 }
               });
             };
+          }else if(gratis){
+            nextBtn.textContent='Ver o curso completo →';
+            nextBtn.className='slide-btn green';
+            nextBtn.disabled=false;
+            nextBtn.onclick=function(){showOffer()};
           }else if(l.next){
             nextBtn.textContent=l.next.titulo+' →';
             nextBtn.className='slide-btn';

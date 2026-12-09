@@ -14,11 +14,16 @@
 import crypto from 'node:crypto';
 import { layout, esc } from '../emails.js';
 import { EMPRESA } from '../config/empresa.js';
+import { moeda, qtd, TEXTO_GARANTIA } from '../ead/render.js';
 
 const SITE = 'https://anderstech.net';
 const flag = (n) => process.env[n] === 'true';
 export const outboundAtivo = () => flag('OUTBOUND_ATIVO') && !!process.env.OUTBOUND_REMETENTE;
 export const reguaAtiva = () => flag('REGUA_ATIVA');
+// E-mail de quem concluiu a aula grátis do EAD (tipo 'aluno', 08/12/2026). Ligado
+// por padrão: vai só para quem criou a conta de aluno e fez a aula, com descadastro
+// em 1 clique. Para desligar: EAD_EMAIL_AULA_GRATIS=false no Railway.
+export const emailAulaGratisAtivo = () => process.env.EAD_EMAIL_AULA_GRATIS !== 'false';
 
 const HORA = 3600_000, DIA = 24 * HORA;
 
@@ -141,6 +146,24 @@ export const MODELOS = {
     assunto: () => 'Uma pergunta rápida sobre a consultoria',
     html: (t) => `<p>Faz pouco mais de um mês que começamos. Se o trabalho está ajudando, uma indicação para outra empresa que precise de ISO 9001 ou PBQP-H faz muita diferença para mim.</p>${btn(link(t, '/', 'regua-indicacao', 'm1'), 'Mandar o site para quem precisa')}<p>E se algo não está bom, me conte respondendo este e-mail.</p>`,
   },
+
+  // 24 h depois de concluir a aula grátis do EAD, se não comprou (tipo 'aluno').
+  // Os números saem do banco na hora do envio (dadosAulaGratis), nunca de quando
+  // a aula foi concluída: preço ou aulas podem ter mudado no meio do caminho.
+  'ead-aula1-24h': {
+    assunto: (p) => `${p.nome ? p.nome + ', você' : 'Você'} concluiu a 1ª aula de ${p.titulo}`,
+    html: (t, p) => {
+      const resto = Math.max((p.total_aulas || 0) - 1, 0);
+      const itens = [`mais ${qtd(resto, 'aula', 'aulas')} em ${qtd(p.total_modulos, 'módulo', 'módulos')}`, p.modelos ? `${qtd(p.modelos, 'modelo', 'modelos')} para baixar` : null,
+        'avaliação final e certificado de conclusão em PDF, com código de verificação'].filter(Boolean).join(', ');
+      return `<p>Olá${p.nome ? ', ' + esc(p.nome) : ''}.</p>`
+        + `<p>Você concluiu a 1ª aula do curso <b>${esc(p.titulo)}</b>. O curso completo tem ${esc(itens)}.${p.carga_horaria ? ` Carga horária: ${esc(p.carga_horaria)}.` : ''}</p>`
+        + `<div class="meta">${p.preco_original ? `<s>${moeda(p.preco_original)}</s> ` : ''}<b>${moeda(p.preco)}</b> no Pix, cartão ou boleto.<br>${esc(TEXTO_GARANTIA)}</div>`
+        + btn(link(t, '/ead/checkout/' + p.slug, 'aula-gratis', 'aula1-24h'), 'Continuar o curso completo')
+        + `<p>Quer rever a aula antes? <a href="${link(t, '/ead/player/' + p.slug, 'aula-gratis', 'aula1-rever')}">Abrir a 1ª aula</a>.</p>`
+        + '<p style="font-size:13px">Você recebe este e-mail porque criou a conta de aluno em anderstech.net e concluiu a aula grátis. É o único sobre este curso.</p>';
+    },
+  },
 };
 
 export const SEQ_OUTBOUND = {
@@ -200,16 +223,69 @@ async function aindaFazSentido(sql, m) {
   return true;
 }
 
+// ── Aula grátis do EAD (ref_tipo 'ead_aula1', ref_id '<aluno>:<curso>') ──
+export const REF_AULA_GRATIS = 'ead_aula1';
+
+/**
+ * Params do e-mail da aula grátis, lidos na hora do envio. null = não envia:
+ * já comprou (ou está pagando, com a régua de checkout ligada), conta ou curso
+ * desativado, já foi enviado, ou a fila ficou parada e o "24 h depois" passou.
+ */
+export async function dadosAulaGratis(sql, m, agora = Date.now()) {
+  if (agora - new Date(m.agendada_para).getTime() > 3 * DIA) return null;
+  const [userId, courseId] = String(m.ref_id || '').split(':').map(n => parseInt(n, 10));
+  if (!Number.isInteger(userId) || !Number.isInteger(courseId)) return null;
+  const r = await sql`
+    SELECT u.nome, u.ativo, c.slug, c.titulo, c.preco, c.preco_original, c.carga_horaria, c.ativo AS curso_ativo,
+      (SELECT COUNT(*)::int FROM ead_modules mo WHERE mo.course_id = c.id) AS total_modulos,
+      (SELECT COUNT(*)::int FROM ead_lessons l JOIN ead_modules mo ON mo.id = l.module_id WHERE mo.course_id = c.id) AS total_aulas,
+      (SELECT COUNT(*)::int FROM ead_lessons l JOIN ead_modules mo ON mo.id = l.module_id
+        WHERE mo.course_id = c.id AND l.entregavel_titulo IS NOT NULL) AS modelos,
+      EXISTS (SELECT 1 FROM ead_enrollments e WHERE e.user_id = u.id AND e.course_id = c.id AND e.revogada_em IS NULL) AS matriculado,
+      EXISTS (SELECT 1 FROM ead_orders o WHERE o.user_id = u.id AND o.course_id = c.id AND o.status = 'aprovado') AS pagou,
+      EXISTS (SELECT 1 FROM ead_orders o WHERE o.user_id = u.id AND o.course_id = c.id AND o.status = 'pendente'
+               AND o.created_at > NOW() - INTERVAL '3 days') AS pagando,
+      EXISTS (SELECT 1 FROM mensagens x WHERE x.ref_tipo = ${REF_AULA_GRATIS} AND x.ref_id = ${String(m.ref_id)}
+               AND x.status = 'enviada') AS ja_enviado
+      FROM ead_users u, ead_courses c
+     WHERE u.id = ${userId} AND c.id = ${courseId}`;
+  const d = r[0];
+  if (!d || d.ativo === false || !d.curso_ativo || d.matriculado || d.pagou || d.ja_enviado) return null;
+  // Pedido pendente recente: com a régua ligada, o lembrete de checkout já cuida.
+  if (d.pagando && reguaAtiva()) return null;
+  return {
+    nome: String(d.nome || '').trim().split(/\s+/)[0] || null, slug: d.slug, titulo: d.titulo,
+    preco: d.preco, preco_original: d.preco_original, carga_horaria: d.carga_horaria,
+    total_aulas: d.total_aulas, total_modulos: d.total_modulos, modelos: d.modelos,
+  };
+}
+
+/**
+ * Agenda o e-mail para 24 h depois da conclusão da aula grátis. Um por pessoa e
+ * curso: reconcluir a aula ou concluir de novo noutro dia não agenda outro.
+ */
+export async function aoConcluirAulaGratis(sql, { userId, courseId, email, quando = Date.now() + DIA }) {
+  if (!sql || !emailAulaGratisAtivo() || !email || !userId || !courseId) return false;
+  const ref = `${userId}:${courseId}`;
+  const r = await sql`
+    INSERT INTO mensagens (tipo, chave, ref_tipo, ref_id, email, params, token, agendada_para)
+    SELECT 'aluno', 'ead-aula1-24h', ${REF_AULA_GRATIS}, ${ref}, ${normEmail(email)}, '{}'::jsonb, ${token()}, ${new Date(quando).toISOString()}
+     WHERE NOT EXISTS (SELECT 1 FROM mensagens WHERE ref_tipo = ${REF_AULA_GRATIS} AND ref_id = ${ref})
+    RETURNING id`;
+  return r.length > 0;
+}
+
 /**
  * Envia o que está vencido na fila. Tipos: 'outbound' (janela comercial, limite
- * diário, remetente do domínio secundário) e 'regua'. 'tarefa' nunca é enviada:
- * aparece no painel para o Daniel fazer (ligação, LinkedIn).
+ * diário, remetente do domínio secundário), 'regua' e 'aluno' (aula grátis do
+ * EAD). 'tarefa' nunca é enviada: aparece no painel para o Daniel fazer.
  */
 export async function processarFila(sql, resend, { agora = Date.now() } = {}) {
   if (!sql || !resend) return { enviadas: 0 };
   const tipos = [];
   if (outboundAtivo()) tipos.push('outbound');
   if (reguaAtiva()) tipos.push('regua');
+  if (emailAulaGratisAtivo()) tipos.push('aluno');
   if (!tipos.length) return { enviadas: 0, motivo: 'desligado' };
 
   const limite = parseInt(process.env.OUTBOUND_LIMITE_DIA, 10) || 40;
@@ -226,10 +302,16 @@ export async function processarFila(sql, resend, { agora = Date.now() } = {}) {
     try {
       const sup = m.email ? await sql`SELECT 1 FROM supressao WHERE email = ${m.email}` : [];
       if (!m.email || sup.length) { await sql`UPDATE mensagens SET status = 'suprimida' WHERE id = ${m.id}`; continue; }
-      if (!(await aindaFazSentido(sql, m))) { await sql`UPDATE mensagens SET status = 'sem_sentido' WHERE id = ${m.id}`; continue; }
-      const r = renderizar(m.chave, m.token, m.params || {});
+      let params = m.params || {};
+      if (m.ref_tipo === REF_AULA_GRATIS) {
+        params = await dadosAulaGratis(sql, m, agora);
+        if (!params) { await sql`UPDATE mensagens SET status = 'sem_sentido' WHERE id = ${m.id}`; continue; }
+      } else if (!(await aindaFazSentido(sql, m))) { await sql`UPDATE mensagens SET status = 'sem_sentido' WHERE id = ${m.id}`; continue; }
+      const r = renderizar(m.chave, m.token, params);
       if (!r) { await sql`UPDATE mensagens SET status = 'erro', erro = 'modelo inexistente' WHERE id = ${m.id}`; continue; }
-      const from = m.tipo === 'outbound' ? process.env.OUTBOUND_REMETENTE : `Daniel Anders · Anders Tech <${EMPRESA.emailRemetente}>`;
+      const from = m.tipo === 'outbound' ? process.env.OUTBOUND_REMETENTE
+        : m.tipo === 'aluno' ? `Anders Tech Cursos <${EMPRESA.emailRemetente}>`
+          : `Daniel Anders · Anders Tech <${EMPRESA.emailRemetente}>`;
       // 20/11/2026: os textos pedem "responda este e-mail", mas a régua saía de
       // noreply@ sem replyTo (resposta perdida) e o outbound só tinha replyTo se a
       // variável existisse. Agora a resposta sempre cai na caixa do Daniel.

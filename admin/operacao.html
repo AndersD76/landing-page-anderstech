@@ -47,7 +47,7 @@ const tg = (on, txt) => `<span class="tag ${on ? 'on-tag' : ''}">${txt}: ${on ? 
 const ABAS = {
   async estado() {
     const e = await api('/api/admin/operacao/estado');
-    return `<section><h2>O que está ligado</h2><p>${tg(e.outbound, 'Outbound (OUTBOUND_ATIVO)')} ${tg(e.regua, 'Régua (REGUA_ATIVA)')} ${tg(e.whatsapp, 'WhatsApp Cloud API')} ${tg(e.meta, 'Meta CAPI')} ${tg(e.google_data_manager, 'Google Data Manager')} ${tg(e.microsoft_uet, 'Microsoft UET')} ${tg(e.google_ads_custo, 'Custo Google Ads')} ${tg(e.feed_csv, 'Feed CSV')} ${tg(e.resend, 'Resend')}</p>
+    return `<section><h2>O que está ligado</h2><p>${tg(e.outbound, 'Outbound (OUTBOUND_ATIVO)')} ${tg(e.regua, 'Régua (REGUA_ATIVA)')} ${tg(e.aula_gratis, 'E-mail da aula grátis (EAD_EMAIL_AULA_GRATIS)')} ${tg(e.whatsapp, 'WhatsApp Cloud API')} ${tg(e.meta, 'Meta CAPI')} ${tg(e.google_data_manager, 'Google Data Manager')} ${tg(e.microsoft_uet, 'Microsoft UET')} ${tg(e.google_ads_custo, 'Custo Google Ads')} ${tg(e.feed_csv, 'Feed CSV')} ${tg(e.resend, 'Resend')}</p>
 <p style="margin-top:8px" class="vazio">Mensagem a terceiros (outbound, régua) só sai com a variável ligada no Railway. Descadastro em 1 clique em toda mensagem.</p></section>
 <section><h2>Fila</h2>${tab(['Tipo', 'Status', 'Quantas'], (e.fila || []).map(f => [esc(f.tipo), esc(f.status), f.n]))}</section>
 <section><h2>Contas de outbound</h2>${tab(['Status', 'Contas', 'Com e-mail'], (e.contas || []).map(c => [esc(c.status), c.n, c.com_email]))}</section>

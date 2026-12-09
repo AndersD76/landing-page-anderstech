@@ -43,8 +43,8 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
 
 <main>
   <div class="auth-card">
-    <h1>Criar conta</h1>
-    <p class="sub">Cadastre-se para acessar os cursos da Anders Tech.</p>
+    <h1 id="regTitulo">Criar conta</h1>
+    <p class="sub" id="regSub">Cadastre-se para acessar os cursos da Anders Tech.</p>
     <div class="error" id="error"></div>
     <form id="regForm">
       <div class="field">
@@ -76,7 +76,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
       </div>
       <div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
       <button type="submit" class="btn-submit" id="submitBtn">Criar conta</button>
-      <p style="font-size:12px;color:#8190ac;margin-top:12px">Ao criar sua conta, você concorda com o tratamento dos seus dados conforme a <a href="/politica-de-privacidade" style="color:inherit;text-decoration:underline">Política de Privacidade</a>.</p>
+      <p style="font-size:12px;color:#5b6b88;margin-top:12px">Ao criar sua conta, você concorda com o tratamento dos seus dados conforme a <a href="/politica-de-privacidade" style="color:inherit;text-decoration:underline">Política de Privacidade</a>. Você recebe por e-mail a confirmação da conta e, se concluir uma aula grátis e não comprar o curso, um e-mail sobre ele no dia seguinte. Todo e-mail desse tipo tem descadastro em 1 clique.</p>
     </form>
     <div class="links">
       Já tem conta? <a href="/ead/login">Entrar</a>
@@ -89,6 +89,18 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
   var API='/ead/api';   // #5: base unica, em vez de literal repetido em cada fetch
   var qs=window.location.search;
   if(qs){document.querySelectorAll('a[href="/ead/login"]').forEach(function(a){a.href+=qs})}
+  // Só caminho interno: "?redirect=https://outro-site" fazia daqui um redirecionamento aberto.
+  function destino(v){return /^\/(?![\/\\])\S*$/.test(v||'')?v:'/ead/meus-cursos'}
+  // Veio pelo botão "Fazer a 1ª aula grátis" (/ead/curso/<slug>/comecar).
+  var aula=new URLSearchParams(qs).get('aula');
+  if(aula&&/^[a-z0-9-]{2,80}$/.test(aula)){
+    document.getElementById('regTitulo').textContent='Crie sua conta e faça a 1ª aula grátis';
+    document.getElementById('regSub').textContent='A aula abre logo depois do cadastro, no ambiente do curso.';
+    document.title='Criar conta e fazer a 1ª aula grátis — Cursos Anders Tech';
+    fetch(API+'/courses/'+aula).then(function(r){return r.ok?r.json():null}).then(function(c){
+      if(c&&c.titulo)document.getElementById('regSub').textContent='Curso: '+c.titulo+'. A 1ª aula abre logo depois do cadastro, no ambiente do curso.';
+    }).catch(function(){});
+  }
   var form=document.getElementById('regForm'),err=document.getElementById('error'),btn=document.getElementById('submitBtn');
   form.addEventListener('submit',function(e){
     e.preventDefault();
@@ -105,7 +117,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
         if(typeof gtag==="function")gtag("event","sign_up",{method:"email",event_category:"ead"});
         if(typeof plausible==="function")plausible("ead_register");
         var redirect=new URLSearchParams(window.location.search).get('redirect');
-        window.location.href=redirect||'/ead/cursos';
+        window.location.href=redirect?destino(redirect):'/ead/cursos';
       } else{err.textContent=r.data.error;err.style.display='block'}
     }).catch(function(){err.textContent='Erro de conexão.';err.style.display='block'})
     .finally(function(){btn.disabled=false;btn.textContent='Criar conta'});

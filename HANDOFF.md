@@ -559,6 +559,21 @@ conteúdo, mas porque falam em seu nome e você ainda não as leu.
 
 ---
 
+## 13.1 Aula grátis com conta e páginas dos cursos (08/12/2026)
+
+Nada a configurar para funcionar: sem migração (usa `mensagens` e `supressao`, que já existem).
+
+- O e-mail de 24 h depois da aula grátis sai **por padrão** (tipo `aluno`, remetente
+  `Anders Tech Cursos <noreply@...>`, resposta para `REGUA_RESPONDER_PARA` ou o e-mail da
+  empresa). Para desligar: `EAD_EMAIL_AULA_GRATIS=false` no Railway. O estado aparece em
+  `/admin/operacao`.
+- Depende do domínio "Verified" no Resend (ver CLAUDE.md). Recusa do Resend vira `erro` na fila.
+- Depois do deploy: abrir `/ead/curso/iso-9001-2015-interpretacao`, clicar em "Fazer a 1ª aula
+  grátis", criar uma conta de teste e conferir que só a 1ª aula abre; pedir a indexação das 4
+  páginas de curso no Search Console (o `<title>` mudou para o termo de busca).
+
+---
+
 ## 14. N/A para este projeto
 
 - Domínio e DNS: já apontados

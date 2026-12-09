@@ -43,7 +43,10 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
 .ead-footer{background:var(--navy);color:rgba(255,255,255,.5);text-align:center;padding:24px;font-size:13px;margin-top:auto}
 .ead-footer a{color:rgba(255,255,255,.7);text-decoration:none}
 
-@media(max-width:640px){.course-item{grid-template-columns:1fr}}
+.free-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.btn-outline{padding:11px 20px;background:#fff;color:var(--navy);border:1px solid var(--navy);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}
+.tag-ok{font-family:var(--ff-mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;background:#dcfce7;color:#166534;padding:2px 8px;margin-left:8px;vertical-align:middle}
+@media(max-width:640px){.course-item{grid-template-columns:1fr}.free-actions{justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -65,6 +68,12 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
   </div>
   <div class="courses-list" id="coursesList">
     <div class="loading">Carregando...</div>
+  </div>
+  <!-- Aula grátis (ead/aula-gratis.js): a 1ª aula de cada curso abre com a conta de aluno. -->
+  <div id="gratisBox" style="display:none;padding-bottom:40px">
+    <h2 style="font-size:20px;margin-bottom:6px">Aula grátis</h2>
+    <p style="color:var(--mute);font-size:14px;margin-bottom:14px">A 1ª aula de cada curso abre com a sua conta. As outras liberam com a compra.</p>
+    <div class="courses-list" id="gratisList" style="padding-bottom:0"></div>
   </div>
   <!-- Garantia de 7 dias (ead/garantia.js): o reembolso é pedido aqui, sem passar pelo Daniel. -->
   <div id="pedidosBox" style="display:none;margin-top:40px">
@@ -97,7 +106,7 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
   fetch(API+'/my-courses').then(function(r){return r.json()}).then(function(courses){
     var list=document.getElementById('coursesList');
     if(!courses.length){
-      list.innerHTML='<div class="empty"><h2>Nenhum curso ainda</h2><p>Explore nossos cursos e comece a aprender.</p><br><a href="/ead/cursos">Ver cursos disponíveis &rarr;</a></div>';
+      list.innerHTML='<div class="empty" style="padding:24px"><h2>Nenhum curso comprado ainda</h2><p>Comece pela aula grátis de qualquer curso, logo abaixo.</p></div>';
       return;
     }
     list.innerHTML=courses.map(function(c){
@@ -121,6 +130,19 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
         +actions+'</div>';
     }).join('');
   }).catch(function(){document.getElementById('coursesList').innerHTML='<div class="loading">Erro ao carregar.</div>'});
+
+  function fmt(v){return 'R$ '+Number(v).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
+  fetch(API+'/aulas-gratis').then(function(r){return r.json()}).then(function(cs){
+    if(!cs||!cs.length)return;
+    document.getElementById('gratisBox').style.display='block';
+    document.getElementById('gratisList').innerHTML=cs.map(function(c){
+      return '<div class="course-item"><div>'
+        +'<h2>'+esc(c.titulo)+(c.aula1_concluida?'<span class="tag-ok">Aula grátis concluída</span>':'')+'</h2>'
+        +'<div class="meta" style="margin-bottom:0">'+esc(c.carga_horaria)+' &middot; '+c.total_aulas+' aulas &middot; '+fmt(c.preco)+'</div></div>'
+        +'<div class="free-actions"><a href="/ead/player/'+esc(c.slug)+'" class="btn-outline">'+(c.aula1_concluida?'Rever a 1ª aula':'Fazer a 1ª aula grátis')+'</a>'
+        +'<a href="/ead/checkout/'+esc(c.slug)+'" class="btn-continue" data-cta-produto="ead-meus-cursos-'+esc(c.slug)+'">Comprar o curso</a></div></div>';
+    }).join('');
+  }).catch(function(){});
 
   var ROT={aprovado:'pago',pendente:'aguardando pagamento',vencido:'vencido',reembolsado:'reembolsado',estornado:'estornado',cancelado:'cancelado'};
   function carregarPedidos(){

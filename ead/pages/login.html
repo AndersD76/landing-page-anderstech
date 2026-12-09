@@ -86,7 +86,8 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
       if(r.ok){
         if(typeof gtag==="function")gtag("event","login",{method:"email",event_category:"ead"});
         if(typeof plausible==="function")plausible("ead_login");
-        var rd=new URLSearchParams(window.location.search).get('redirect');window.location.href=rd||'/ead/meus-cursos';
+        // Só caminho interno: "?redirect=https://outro-site" fazia daqui um redirecionamento aberto.
+        var rd=new URLSearchParams(window.location.search).get('redirect');window.location.href=/^\/(?![\/\\])\S*$/.test(rd||'')?rd:'/ead/meus-cursos';
       }
       else{err.textContent=r.data.error;err.style.display='block'}
     }).catch(function(){err.textContent='Erro de conexão.';err.style.display='block'})

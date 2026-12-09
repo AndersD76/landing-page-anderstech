@@ -39,6 +39,7 @@ Disallow: /ead/api/
 Disallow: /ead/meus-cursos
 Disallow: /ead/player/
 Disallow: /ead/checkout/
+Disallow: /ead/curso/*/comecar
 Disallow: /parceiro/
 Disallow: /p/
 Disallow: /conversoes/

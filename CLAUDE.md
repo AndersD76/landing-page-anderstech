@@ -107,9 +107,21 @@ npm run seed
 - **Páginas do motor consolidadas** (`organico/consolidacao.js`): variação da mesma busca responde
   301 para a que ficou, sai do sitemap e do motor de links. O motor já gerou 11 páginas para
   "quanto custa ISO 9001" — conferir canibalização antes de aprovar página nova.
-- **EAD**: 1ª aula de cada curso aberta em `/ead/curso/<slug>/aula-gratis`; garantia de 7 dias
-  com reembolso pedido pelo aluno em "Meus cursos" (`ead/garantia.js`, estorno direto no Asaas,
-  matrícula revogada pelo webhook).
+- **EAD**: garantia de 7 dias com reembolso pedido pelo aluno em "Meus cursos" (`ead/garantia.js`,
+  estorno direto no Asaas, matrícula revogada pelo webhook).
+- **Aula grátis com conta de aluno** (08/12/2026): a 1ª aula de cada curso abre no player para
+  quem cria a conta (`ead/aula-gratis.js`, regra única de acesso: matrícula abre tudo; sem ela só
+  a 1ª aula de curso ativo; quiz e certificado só com matrícula). Todo botão "Fazer a 1ª aula
+  grátis" vai para `/ead/curso/<slug>/comecar` (logado → player; senão → cadastro que volta ao
+  player). `/ead/curso/<slug>/aula-gratis` é pública e mostra só o começo da aula. No fim da aula
+  o player mostra a oferta; 24 h depois sai um e-mail (`ead-aula1-24h`, tipo `aluno` na fila
+  `mensagens`, um por pessoa e curso, não sai para quem comprou) — ligado por padrão, desliga
+  com `EAD_EMAIL_AULA_GRATIS=false`. `ead_progress.completed_at` guarda a 1ª conclusão: é o
+  "usou" do Prospecta.
+- **Páginas dos cursos** (`/ead/curso/<slug>`): título de busca e links internos em
+  `ead/catalogo.js` (o bloco "Cursos online" entra pelo `inject.js` nas páginas de serviço e de
+  cidade); preço, carga horária, aulas e ementa vêm sempre do banco. Course + Offer com
+  `courseWorkload` em ISO 8601 (`duracaoIso`).
 - `sendPage()` **memoriza o HTML em `Map`**: mudou HTML/`inject.js`, tem que reiniciar.
 - Arquivos na raiz só são servidos se estiverem na whitelist `ARQUIVOS_PUBLICOS` (server.js).
   Arquivo novo na raiz responde 404 até ser adicionado lá.
