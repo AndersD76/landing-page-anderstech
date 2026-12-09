@@ -203,6 +203,8 @@ Para perguntas de tráfego numa sessão do Claude Code, use os MCPs `gsc` e `ana
    `cluster`, `consulta_alvo` e `isca_id` (organico/taxonomia.js).
    Conversões de negócio (lead, checkout, pagamento, indicação) NÃO são telemetria: ficam na
    tabela `conversoes` (growth/conversoes.js), gravadas no servidor; pagamento só pelo webhook.
+   Estorno e chargeback marcam a venda (`estornada_em`, desde 08/12/2026): toda leitura de
+   `conversoes` filtra `estornada_em IS NULL` (test/estorno-conversao.test.js barra a que esquecer).
    `cta_view` é a impressão do CTA (metade do botão na tela), um disparo por CTA
    por sessão — sem ele não existe denominador e o CTR é incalculável.
    Todo evento carrega `session_id`, que fecha por 30 min de inatividade: o

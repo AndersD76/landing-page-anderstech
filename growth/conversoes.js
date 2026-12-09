@@ -42,6 +42,9 @@ export function eventId(evento, refTipo, refId) {
 /**
  * Grava a conversão. Idempotente pelo event_id: o webhook do Asaas reenvia, a
  * parcela 2 de 12 chega como "paga" de novo — nada disso duplica.
+ * Se a venda tinha sido estornada e o pedido volta a ser aprovado (os dois
+ * webhooks só chamam isto na passagem para "aprovado", conferida na API do
+ * Asaas), a marca de estorno sai: a conversão segue o estado do pedido.
  * Nunca lança: falha aqui não pode derrubar lead nem pagamento.
  */
 export async function registrarConversao(sql, { evento, refTipo, refId, valor = null, ts = null, origem = {} }) {
@@ -53,11 +56,40 @@ export async function registrarConversao(sql, { evento, refTipo, refId, valor = 
               ${ts || new Date().toISOString()}, ${valor}, ${origem.canal || null},
               ${origem.atribuicao ? JSON.stringify(origem.atribuicao) : null}::jsonb,
               ${origem.parceiro_codigo || null}, ${!!origem.consent_marketing})
-      ON CONFLICT (event_id) DO NOTHING
+      ON CONFLICT (event_id) DO UPDATE SET estornada_em = NULL, estorno_status = NULL
+        WHERE conversoes.estornada_em IS NOT NULL
       RETURNING id`;
     return rows.length > 0;
   } catch (err) {
     console.error(`[conversoes] falha ao registrar ${evento} ${refTipo}#${refId}:`, err.message);
+    return false;
+  }
+}
+
+// Status do pedido (ead/asaas.js, traduzEvento) que desfazem a venda: o dinheiro
+// voltou ou está voltando ao cliente. Ficam de fora o estorno parcial (a venda
+// existiu) e o cancelamento (cobrança paga não é apagada no Asaas; o que se
+// apaga é cobrança ou parcela ainda em aberto).
+export const ESTORNAM = new Set(['estornado', 'estorno_em_andamento', 'chargeback', 'chargeback_disputa']);
+
+/**
+ * Marca a venda (payment_succeeded) do pedido como estornada. Até 08/12/2026 o
+ * estorno só mudava o status do pedido e a venda seguia contando em todo painel
+ * que lê `conversoes`. Idempotente: o reenvio do mesmo webhook não muda nada e a
+ * data do primeiro estorno fica. Status que não desfaz venda é ignorado.
+ * Nunca lança, como registrarConversao.
+ */
+export async function estornarConversao(sql, { refTipo, refId, status }) {
+  if (!sql || !ESTORNAM.has(status) || !refTipo || !Number.isInteger(Number(refId))) return false;
+  try {
+    const rows = await sql`
+      UPDATE conversoes SET estornada_em = COALESCE(estornada_em, NOW()), estorno_status = ${status}
+       WHERE event_id = ${eventId('payment_succeeded', refTipo, refId)}
+         AND estorno_status IS DISTINCT FROM ${status}
+      RETURNING id`;
+    return rows.length > 0;
+  } catch (err) {
+    console.error(`[conversoes] falha ao estornar ${refTipo}#${refId}:`, err.message);
     return false;
   }
 }
@@ -196,7 +228,7 @@ export async function despacharMeta(sql, contatoDe, { fetchImpl = fetch } = {}) 
   if (!sql || !metaConfigurada()) return { enviados: 0, motivo: 'sem credencial' };
   const pend = await sql`
     SELECT * FROM conversoes
-     WHERE consent_marketing = TRUE AND NOT (envios ? 'meta')
+     WHERE consent_marketing = TRUE AND NOT (envios ? 'meta') AND estornada_em IS NULL
        AND ts > NOW() - INTERVAL '7 days'
      ORDER BY ts LIMIT 50`;
   let enviados = 0;

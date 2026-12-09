@@ -194,7 +194,7 @@ export async function linhaDeBase(sql) {
   m.consultas_no_mapa = (await sql`SELECT COUNT(*)::int AS n FROM seo_consultas WHERE fonte <> 'semente-ac'`)[0].n;
   m.visitas_organicas_7d = (await sql`SELECT COALESCE(SUM(sessoes),0)::int AS n FROM seo_ga4 WHERE canal ILIKE 'Organic%' AND dia > CURRENT_DATE - 8`)[0].n;
   m.leads_organicos_30d = (await sql`SELECT COUNT(*)::int AS n FROM leads WHERE canal IN ('organico','assistente_ia') AND created_at > NOW() - INTERVAL '30 days'`)[0].n;
-  m.vendas_organicas_30d = (await sql`SELECT COUNT(*)::int AS n FROM conversoes WHERE evento = 'payment_succeeded' AND canal IN ('organico','assistente_ia') AND ts > NOW() - INTERVAL '30 days'`)[0].n;
+  m.vendas_organicas_30d = (await sql`SELECT COUNT(*)::int AS n FROM conversoes WHERE evento = 'payment_succeeded' AND estornada_em IS NULL AND canal IN ('organico','assistente_ia') AND ts > NOW() - INTERVAL '30 days'`)[0].n;
   for (const [k, v] of Object.entries(m)) {
     await sql`INSERT INTO seo_linha_base (dia, metrica, valor) VALUES (CURRENT_DATE, ${k}, ${v}) ON CONFLICT (dia, metrica) DO UPDATE SET valor = EXCLUDED.valor`;
   }

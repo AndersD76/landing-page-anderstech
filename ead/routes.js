@@ -12,7 +12,7 @@ import { eadBoasVindas, eadMatriculaConfirmada } from '../emails.js';
 import * as asaas from './asaas.js';
 import { normalizaCodigo, aplicaDesconto, avaliaCupom, VALOR_MINIMO_COBRANCA } from './cupons.js';
 import { tratarWebhookConsultoria } from '../consultoria/routes.js';
-import { registrarConversao } from '../growth/conversoes.js';
+import { registrarConversao, estornarConversao } from '../growth/conversoes.js';
 import { origemDoLead, registrarLeadDeOrigem } from '../growth/leads.js';
 import { pagamentoConfere } from '../growth/pagamento.js';
 import { aoCheckout, aoCobrancaVencida, aoConcluirAulaGratis } from '../growth/mensageria.js';
@@ -1159,6 +1159,9 @@ router.post('/ead/api/webhook/asaas', async (req, res) => {
           .catch(e => console.error('[regua] vencida EAD:', e.message));
       }
     }
+    // Estorno e chargeback desfazem a venda no livro de conversões (só a de
+    // payment_succeeded; os outros status são ignorados lá dentro).
+    if (!libera) await estornarConversao(sql, { refTipo: 'ead_order', refId: orderId, status });
 
     res.sendStatus(200);
   } catch (err) {

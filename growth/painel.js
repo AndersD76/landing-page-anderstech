@@ -70,7 +70,7 @@ export async function dadosPainel(sql, dias = 30) {
                       COUNT(*) FILTER (WHERE evento = 'checkout_started')::int AS checkouts,
                       COUNT(*) FILTER (WHERE evento = 'payment_succeeded')::int AS vendas,
                       COALESCE(SUM(valor) FILTER (WHERE evento = 'payment_succeeded'), 0)::float AS receita
-                 FROM conversoes WHERE ts > NOW() - ${intervalo}::interval GROUP BY 1 ORDER BY receita DESC, leads DESC`, []),
+                 FROM conversoes WHERE ts > NOW() - ${intervalo}::interval AND estornada_em IS NULL GROUP BY 1 ORDER BY receita DESC, leads DESC`, []),
     seguro(Promise.all([
       sql`SELECT COUNT(*)::int AS n FROM leads WHERE status = 'novo'`,
       sql`SELECT COUNT(*)::int AS n FROM seo_paginas WHERE status = 'revisao'`,
