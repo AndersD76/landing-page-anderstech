@@ -65,6 +65,9 @@
 .ct-pix code{display:block;font-size:.72rem;background:#F4F6FA;padding:10px;word-break:break-all;cursor:pointer;margin:8px 0;text-align:left}
 .ct-ok{color:#15803d;font-weight:600}
 .ct-oculto{display:none}
+.ct-escopo{margin-top:14px;padding:12px 14px;border-left:3px solid #FE0000;background:#f4f6fa}
+.ct-escopo-tit{margin:0 0 6px;font-weight:700;font-size:14px}
+.ct-escopo ul{margin:0;padding-left:18px;font-size:14px;line-height:1.5}
 .ct-opcoes label{white-space:nowrap}
 /* Celular: o preço vem logo depois de serviço e empresa, não no fim do formulário. */
 @media(max-width:860px){
@@ -100,6 +103,7 @@
         <label for="servico">Qual serviço?</label>
         <select id="servico"><option value="">Carregando...</option></select>
       </div>
+      <div class="ct-escopo ct-oculto" id="escopo"></div>
       <div class="ct-campo ct-oculto" id="campoMeses" style="margin-top:12px">
         <label>Prazo do contrato</label>
         <div class="ct-opcoes" id="meses"></div>
@@ -297,6 +301,16 @@
     return opcoesDoMetodo().filter(function (o) { return o.parcelas === n; })[0] || opcoesDoMetodo()[0];
   }
 
+  // O que as horas incluem, quando o serviço tem escopo no catálogo (o contrato remete a ele).
+  function pintaEscopo() {
+    var el = $('escopo'), slug = $('servico').value;
+    var s = cat && cat.servicos.filter(function (x) { return x.slug === slug; })[0];
+    if (!s || !s.escopo) { el.classList.add('ct-oculto'); el.innerHTML = ''; return; }
+    el.innerHTML = '<p class="ct-escopo-tit">O que está incluído nas ' + s.horas + ' h</p><ul>'
+      + s.escopo.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>';
+    el.classList.remove('ct-oculto');
+  }
+
   function pintar() {
     var s = servicoAtual();
     $('campoProjeto').classList.toggle('ct-oculto', !(s && s.perguntaProjeto));
@@ -405,11 +419,13 @@
     // ?servico=iso-9001 vindo das páginas de serviço
     var pre = new URLSearchParams(location.search).get('servico');
     if (pre) $('servico').value = pre;
+    pintaEscopo();
     $('waAviso').href = waLink(mensagemWa());
     $('btnWa').href = waLink(mensagemWa());
     pintar();
   }).catch(function () { erro($('erroSimulacao'), 'Não foi possível carregar os serviços. Recarregue a página.'); });
 
+  $('servico').addEventListener('change', pintaEscopo);
   ['servico', 'cidade', 'funcionarios'].forEach(function (id) {
     $(id).addEventListener('input', agendar);
     $(id).addEventListener('change', agendar);

@@ -50,7 +50,15 @@ export const SERVICOS = [
   { slug: 'compras-estoques', nome: 'Gestão de Compras e Estoques', horas: 40, tipo: 'projeto' },
   { slug: 'plano-de-negocio', nome: 'Plano de Negócio', horas: 40, tipo: 'projeto' },
   { slug: 'rotinas-operacionais', nome: 'Gestão de Rotinas Operacionais', horas: 20, tipo: 'projeto' },
-  { slug: 'auditoria-interna', nome: 'Auditoria Interna', horas: 16, tipo: 'projeto' },
+  // [REVISAR] escopo escrito em 12/12/2026 para a oferta da prospecção (comercial/index.js). O
+  // contrato remete ao "escopo descrito na página do serviço", e a auditoria interna não tinha página.
+  { slug: 'auditoria-interna', nome: 'Auditoria Interna', horas: 16, tipo: 'projeto', escopo: [
+    'Planejamento com a empresa: os requisitos do PBQP-H (SiAC) ou da ISO 9001 que serão auditados e a agenda.',
+    'Auditoria presencial no escritório e na obra ou na produção: documentos, registros, controle de materiais e de serviços e tratamento de não conformidades.',
+    'Reunião de encerramento com a direção, apresentando as constatações.',
+    'Relatório da auditoria interna, que fica como registro do ciclo para a auditoria da certificadora.',
+    'Não inclui a correção das não conformidades nem as taxas da certificadora.',
+  ] },
   { slug: 'manutencao-sgq', nome: 'Manutenção do Sistema da Qualidade', horas: 16, tipo: 'mensal', prazos: [6, 12] },
 ];
 
