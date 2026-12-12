@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { htmlProposta, rodapeTemplate, calcular, moeda } from './modelo.mjs';
+import { htmlProposta, rodapeTemplate, calcular, moeda, totalParcelado } from './modelo.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2);
@@ -63,7 +63,8 @@ if (d.investimento.totalEsperado != null && Math.abs(c.total - d.investimento.to
 const parc = d.pagamento.parcelado;
 if (parc) {
   const soma = parc.parcelas.reduce((s, x) => s + x.valor, 0);
-  if (Math.abs(soma - c.total) > 0.009) erros.push(`as parcelas somam ${moeda(soma)}, mas o total é ${moeda(c.total)}`);
+  const alvo = totalParcelado(parc, c.total); // total das horas menos o desconto do parcelado, se houver
+  if (Math.abs(soma - alvo) > 0.009) erros.push(`as parcelas somam ${moeda(soma)}, mas o total a prazo é ${moeda(alvo)}`);
   const datas = parc.parcelas.map((x) => x.vencimento);
   if (datas.some((x, i) => i && x <= datas[i - 1])) erros.push('vencimentos das parcelas fora de ordem');
 }

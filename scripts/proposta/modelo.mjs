@@ -21,6 +21,9 @@ const ROTULO_TIPO = { consultoria: 'Consultoria', treinamento: 'Treinamento', au
 const tx = (d, chave, padrao) => (d.textos && d.textos[chave] != null ? d.textos[chave] : padrao);
 // "{pct:50}" no texto do pagamento vira 50% do total calculado: valor digitado à mão
 // desencontra do total quando as horas mudam (foi o erro de nov/2026 que o gerar.mjs barra).
+// Parcelado com desconto declarado ("descontoPct"): o total a prazo é o total das horas
+// menos o desconto. O gerar.mjs confere a soma das parcelas contra este valor.
+export const totalParcelado = (parc, total) => Math.round(total * (1 - (Number(parc && parc.descontoPct) || 0) / 100) * 100) / 100;
 export const pctDoTotal = (texto, total) => String(texto).replace(/\{pct:(\d+(?:[.,]\d+)?)\}/g, (_, n) => moeda(Math.round(total * Number(n.replace(',', '.'))) / 100));
 // Seções numeradas na ordem em que aparecem: sem o sistema incluído, investimento vira 04.
 const numSecao = (d, nome) => {
@@ -144,8 +147,9 @@ function investimento(d, c) {
     <tbody>${c.linhas.map((l) => `<tr><td>${esc(l.descricao)}</td><td class="n">${moeda(d.investimento.valorHora)}</td><td class="n">${horas(l.horas)}</td><td class="n">${moeda(l.valor)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Total</td><td></td><td class="n">${horas(c.totalHoras)}</td><td class="n">${moeda(c.total)}</td></tr></tfoot></table>
   <div class="opcoes">
-    ${p.parcelado ? `<div class="card op">
+    ${p.parcelado ? `<div class="card op${p.parcelado.descontoPct ? ' com-desc' : ''}">
       <div class="op-h"><span class="num">1</span><b>${esc(p.parcelado.titulo)}</b></div>
+      ${p.parcelado.descontoPct ? `<p class="mini" style="margin:-1.5mm 0 2.5mm;font-size:8.2pt;color:var(--ink-soft);white-space:nowrap">${esc(p.parcelado.descontoPct)}% de desconto: ${moeda(c.total)} por <b style="color:var(--navy)">${moeda(totalParcelado(p.parcelado, c.total))}</b></p>` : ''}
       <table class="tb parc"><thead><tr><th>Parcela</th><th>Vencimento</th><th class="n">Valor</th></tr></thead>
         <tbody>${p.parcelado.parcelas.map((x, i) => `<tr><td>${i + 1}ª</td><td>${data(x.vencimento)}</td><td class="n">${moeda(x.valor)}</td></tr>`).join('')}</tbody></table>
       ${p.parcelado.observacao ? `<p class="mini">${esc(p.parcelado.observacao)}</p>` : ''}
@@ -332,6 +336,7 @@ h1,h2,h3,h4{font-family:var(--ff-display);font-weight:600;line-height:1.04;lette
 .card.navy .num{background:var(--red)}
 .parc{font-size:8.6pt}
 .parc td{padding:1.3mm 3mm}
+.com-desc .parc td{padding:.55mm 3mm} /* a linha do desconto não pode empurrar o consultor para outra página */
 .de{font-size:9pt;color:var(--on-navy-soft);margin-top:2mm}
 .por{font-family:var(--ff-display);font-size:28pt;font-weight:600;letter-spacing:-.03em;line-height:1.1;margin:1mm 0 5mm}
 .ate{display:inline-block;font-family:var(--ff-mono);font-size:7pt;letter-spacing:.08em;text-transform:uppercase;background:var(--red);padding:2mm 3.5mm}

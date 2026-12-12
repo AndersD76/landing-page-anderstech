@@ -596,6 +596,11 @@ def investimento(doc, d, linhas, total_h, total, avista):
         p = primeiro(esq)
         trecho(p, " 1 ", 8.5, "FFFFFF", D, negrito=True, fundo=NAVY)
         trecho(p, f"   {pc['titulo']}", 11, NAVY, D_SEMI)
+        if pc.get("descontoPct"):  # desconto declarado no parcelado (igual ao modelo.mjs)
+            pq = par(esq, "", antes=4, depois=2)
+            trecho(pq, f"De {moeda(total)} por ", 9, SOFT)
+            trecho(pq, moeda(round(total * (1 - pc['descontoPct'] / 100), 2)), 9, NAVY, B_SEMI)
+            trecho(pq, f", com {pc['descontoPct']}% de desconto.", 9, SOFT)
         pr = tabela(esq, len(pc["parcelas"]) + 1, 3, [1.8, 3.6, 2.8])
         for i, (cell, txt) in enumerate(zip(pr.rows[0].cells, ("Parcela", "Vencimento", "Valor"))):
             sombra(cell, PAPER)
