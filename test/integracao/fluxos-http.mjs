@@ -118,11 +118,13 @@ try {
     r = await post('/api/admin/operacao/contas/' + encodeURIComponent(alvo.cnpj) + '/iniciar', {});
     assert.equal(r.status, 200, await r.text());
     const tarefas = await (await get('/api/admin/operacao/mensagens?tipo=tarefa')).json();
-    assert.ok(tarefas.some(t => t.ref_id === alvo.cnpj && /Daniel Anders/.test(t.roteiro)));
+    assert.equal(tarefas.filter(t => t.ref_id === alvo.cnpj).length, 0, 'sequência ainda cria tarefa manual');
+    const seqAlvo = (await (await get('/api/admin/operacao/mensagens?tipo=outbound')).json()).filter(m => m.ref_id === alvo.cnpj);
+    assert.equal(seqAlvo.length, alvo.segmento === 'C' ? 2 : 3);
     assert.equal((await fetch(B + '/api/admin/operacao/contas/' + encodeURIComponent(alvo.cnpj), { method: 'PATCH', headers: H, body: JSON.stringify({ status: 'sair' }) })).status, 200);
     const depois = (await (await get('/api/admin/operacao/mensagens')).json()).filter(m => m.ref_id === alvo.cnpj && m.tipo === 'outbound');
     assert.ok(depois.every(m => m.status !== 'agendada'));
-    ok('outbound: sequência iniciada (e-mails + tarefa de ligação) e cancelada ao marcar "sair"');
+    ok(`outbound: sequência de ${seqAlvo.length} e-mails, sem tarefa manual, cancelada ao marcar "sair"`);
   } else ok('outbound: SiAC sem contatos nesta rodada — iniciar não testado');
 
   assert.equal((await post('/sair/' + 'f'.repeat(36), '', {})).status, 200);
@@ -150,6 +152,9 @@ try {
   const htmlPn = await pn.text();
   assert.equal(pn.status, 200, htmlPn.slice(0, 300));
   assert.match(htmlPn, /Decisões e tarefas \(0 abertas\)/);
+  assert.match(htmlPn, /Prospecção: Auditoria interna do PBQP-H/);
+  assert.match(htmlPn, /Desligada<\/b> · falta no Railway: OUTBOUND_ATIVO=true, OUTBOUND_REMETENTE, OUTBOUND_AUTO_LOTE=10/);
+  assert.match(htmlPn, /Construtora Exemplo/); assert.doesNotMatch(htmlPn, /Ligações agendadas/);
   assert.match(htmlPn, /Nada pendente/);
   assert.match(htmlPn, /Funil \(30 dias\)/);
   assert.doesNotMatch(htmlPn, /aud@teste\.test|Carlos/, 'dado pessoal no painel');

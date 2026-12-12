@@ -5,8 +5,11 @@
 //
 // DESLIGADO POR PADRÃO. Em 21/09/2026 o Anders não quis resposta automática nem
 // régua; em 20/11/2026 decidiu ligar régua e outbound (o outbound só sai para a
-// empresa que ele iniciar em /admin/operacao). Envia só com:
+// empresa que ele iniciar em /admin/operacao). Em 01/12/2026: "tarefas não vou executar".
+// Desde 12/12/2026 o outbound pode iniciar sozinho (lote automático, comercial/index.js)
+// e a sequência não tem mais tarefa de ligação. Envia só com:
 //   OUTBOUND_ATIVO=true + OUTBOUND_REMETENTE  (domínio secundário verificado no Resend)
+//   OUTBOUND_AUTO_LOTE=N                      (opcional: N contas novas por dia útil, sem clique)
 //   REGUA_ATIVA=true                          (isca, checkout abandonado, cobrança vencida, indicação)
 // Toda mensagem: 1 objetivo, 1 CTA, UTM, clique rastreado e descadastro em 1 clique
 // (link + cabeçalho List-Unsubscribe-Post, RFC 8058).
@@ -15,6 +18,7 @@ import crypto from 'node:crypto';
 import { layout, esc } from '../emails.js';
 import { EMPRESA } from '../config/empresa.js';
 import { moeda, qtd, TEXTO_GARANTIA } from '../ead/render.js';
+import { OFERTA, precoAPartirDe } from '../comercial/index.js';
 
 const SITE = 'https://anderstech.net';
 const flag = (n) => process.env[n] === 'true';
@@ -62,29 +66,37 @@ const btn = (href, txt) => `<a href="${href}" class="cta">${esc(txt)}</a>`;
 // ── Modelos ──
 // Cada modelo: assunto(p), html(tok, p). `p` são os params gravados na fila.
 const mes = (iso) => iso ? new Date(iso + 'T12:00:00-03:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : 'em breve';
+const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+// Preço "a partir de" pela regra do site, para a distância da conta (comercial/index.js).
+const frasePreco = (p) => {
+  const v = precoAPartirDe(p.km);
+  return v ? `Para vocês fica a partir de <b>${brl(v)}</b> (até 20 funcionários), à vista no Pix ou em até 12x no cartão ou boleto. ` : '';
+};
+const linkOferta = (t, p, conteudo) => link(t, OFERTA.caminho, 'outbound-pbqph-' + (p.segmento || 'c'), conteudo);
 
 export const MODELOS = {
-  // Outbound PBQP-H — segmento A (renovação nos próximos 12 meses), B (vencido no
-  // snapshot) e C (estável). Três e-mails; o toque 3 é tarefa (ligação/LinkedIn).
+  // Outbound PBQP-H — segmento A (certificado vence nos próximos 12 meses), B (vencido no
+  // snapshot) e C (estável). Oferta única: auditoria interna (comercial/index.js).
+  // [REVISAR] textos reescritos em 12/12/2026; nada sai antes de OUTBOUND_ATIVO.
   'out-a-1': {
     assunto: (p) => `PBQP-H da ${p.empresa} vence em ${mes(p.validade)}`,
-    html: (t, p) => `<p>Olá.</p><p>Pelo cadastro público do SiAC, o certificado PBQP-H da <b>${esc(p.empresa)}</b> vence em ${mes(p.validade)}. Faço consultoria de PBQP-H e ISO 9001 a partir de Passo Fundo, a ${esc(p.km)} km de vocês, e acompanho a renovação do começo ao fim.</p><p>O preço sai na hora pelo porte da empresa:</p>${btn(link(t, '/contratar?servico=pbqp-h', 'outbound-pbqph-' + p.segmento, 'e1'), 'Ver o preço da renovação')}<p>Quem cuida disso aí?<br>Daniel Anders · ${esc(EMPRESA.whatsappFormatado)}</p>`,
+    html: (t, p) => `<p>Olá.</p><p>Pelo cadastro público do SiAC, o certificado PBQP-H da <b>${esc(p.empresa)}</b> vence em ${mes(p.validade)}. Antes da auditoria da certificadora, a auditoria interna do ciclo precisa estar feita e registrada.</p><p>Eu faço essa auditoria interna: 16 horas presenciais, no escritório e na obra, com relatório das constatações para dar tempo de corrigir antes da certificadora. Atendo a partir de Passo Fundo, a ${esc(p.km)} km de vocês, com o deslocamento incluído.</p><p>${frasePreco(p)}O preço exato e a contratação estão no site:</p>${btn(linkOferta(t, p, 'e1'), 'Ver o preço e contratar')}<p>Daniel Anders · Anders Tech · WhatsApp ${esc(EMPRESA.whatsappFormatado)}</p>`,
   },
   'out-a-2': {
     assunto: (p) => `Re: PBQP-H da ${p.empresa}`,
-    html: (t, p) => `<p>A renovação costuma travar em dois pontos: evidência de controle na obra e auditoria interna feita às pressas. Posso olhar os dois com vocês antes da certificadora.</p><p>Montei um panorama do PBQP-H por cidade com os dados oficiais do SiAC:</p>${btn(link(t, '/pbqp-h/construtoras/' + String(p.uf || 'rs').toLowerCase(), 'outbound-pbqph-' + p.segmento, 'e2'), 'Ver o panorama')}<p>Daniel</p>`,
+    html: (t, p) => `<p>Complementando: na auditoria interna eu passo, com a equipe, pelos requisitos do SiAC no escritório e na obra: controle de documentos e registros, inspeção de materiais e de serviços e o tratamento das não conformidades da última auditoria.</p><p>A data vocês escolhem, com folga antes da certificadora. A contratação é direta pelo site:</p>${btn(linkOferta(t, p, 'e2'), 'Ver o preço da auditoria interna')}<p>Daniel</p>`,
   },
   'out-a-4': {
     assunto: (p) => `Re: PBQP-H da ${p.empresa}`,
-    html: (t, p) => `<p>Último contato meu sobre isso, para não lotar sua caixa. Se a renovação já está encaminhada, ótimo. Se ficar apertada, é só responder este e-mail ou chamar no WhatsApp:</p>${btn(link(t, '/contratar?servico=pbqp-h', 'outbound-pbqph-' + p.segmento, 'e4'), 'Ver o preço')}<p>Daniel</p>`,
+    html: (t, p) => `<p>Último contato meu sobre isso, para não lotar sua caixa. Se a auditoria interna já está encaminhada, ótimo. Se ficar apertada perto da data da certificadora, o preço e a contratação estão aqui, ou é só responder este e-mail:</p>${btn(linkOferta(t, p, 'e4'), 'Ver o preço')}<p>Daniel</p>`,
   },
   'out-b-1': {
     assunto: (p) => `PBQP-H da ${p.empresa}: renovado?`,
-    html: (t, p) => `<p>Olá.</p><p>No cadastro do SiAC que consultei, o PBQP-H da <b>${esc(p.empresa)}</b> aparecia com validade em ${mes(p.validade)}. Se já renovaram, desconsidere. Se a renovação ficou parada, consigo retomar com vocês a partir de Passo Fundo (${esc(p.km)} km).</p>${btn(link(t, '/contratar?servico=pbqp-h', 'outbound-pbqph-b', 'e1'), 'Ver o preço da retomada')}<p>Daniel Anders · ${esc(EMPRESA.whatsappFormatado)}</p>`,
+    html: (t, p) => `<p>Olá.</p><p>No cadastro do SiAC que consultei, o PBQP-H da <b>${esc(p.empresa)}</b> aparecia com validade em ${mes(p.validade)}. Se já renovaram, desconsidere.</p><p>Se a renovação ficou parada, o primeiro passo é uma auditoria interna para saber o que falta: 16 horas presenciais, com relatório das constatações. Atendo a partir de Passo Fundo (${esc(p.km)} km), com o deslocamento incluído.</p><p>${frasePreco(p)}</p>${btn(linkOferta(t, p, 'e1'), 'Ver o preço e contratar')}<p>Daniel Anders · Anders Tech · WhatsApp ${esc(EMPRESA.whatsappFormatado)}</p>`,
   },
   'out-c-1': {
-    assunto: (p) => `Manutenção do PBQP-H na ${p.empresa}`,
-    html: (t, p) => `<p>Olá.</p><p>A <b>${esc(p.empresa)}</b> tem PBQP-H vigente até ${mes(p.validade)}. Entre uma auditoria e outra o sistema costuma esfriar. Faço a manutenção mensal, 16 h por mês, com o preço na hora:</p>${btn(link(t, '/contratar?servico=manutencao-sgq', 'outbound-pbqph-c', 'e1'), 'Ver o preço da manutenção')}<p>Daniel Anders · ${esc(EMPRESA.whatsappFormatado)}</p>`,
+    assunto: (p) => `Auditoria interna do PBQP-H na ${p.empresa}`,
+    html: (t, p) => `<p>Olá.</p><p>Pelo cadastro do SiAC, a <b>${esc(p.empresa)}</b> tem PBQP-H vigente até ${mes(p.validade)}. Entre uma auditoria da certificadora e outra, o sistema pede auditoria interna a intervalos planejados, com registro.</p><p>Eu faço essa auditoria: 16 horas presenciais, no escritório e na obra, com relatório das constatações. ${frasePreco(p)}</p>${btn(linkOferta(t, p, 'e1'), 'Ver o preço e contratar')}<p>Daniel Anders · Anders Tech · WhatsApp ${esc(EMPRESA.whatsappFormatado)}</p>`,
   },
 
   // Régua da isca de transição ISO 9001:2026 (o 1º e-mail, com o resultado, sai
@@ -166,10 +178,11 @@ export const MODELOS = {
   },
 };
 
+// Só e-mail: a ligação do toque 3 saiu em 12/12/2026 (o Daniel não executa tarefa manual).
 export const SEQ_OUTBOUND = {
-  A: [['out-a-1', 0], ['out-a-2', 3], ['tarefa-ligacao', 7], ['out-a-4', 11]],
-  B: [['out-b-1', 0], ['out-a-2', 3], ['tarefa-ligacao', 7], ['out-a-4', 11]],
-  C: [['out-c-1', 0], ['tarefa-ligacao', 7], ['out-a-4', 11]],
+  A: [['out-a-1', 0], ['out-a-2', 4], ['out-a-4', 10]],
+  B: [['out-b-1', 0], ['out-a-2', 4], ['out-a-4', 10]],
+  C: [['out-c-1', 0], ['out-a-4', 10]],
 };
 export const SEQ_ISCA_2026 = [['isca-2026-2', 2], ['isca-2026-3', 5], ['isca-2026-4', 9], ['isca-2026-5', 14]];
 
@@ -437,6 +450,39 @@ export async function iniciarSequencia(sql, cnpj) {
   return { ok: true, toques: seq.length };
 }
 
+// Lote automático (OUTBOUND_AUTO_LOTE=N): N contas novas por dia útil, as de maior
+// pontuação, sem ninguém clicar em "iniciar". Base vazia ou com mais de 30 dias é
+// sincronizada antes com o SiAC (mesma rotina do botão de /admin/operacao).
+export async function outboundAutomatico(sql, { registros, municipios, agora = Date.now(), sincronizar = sincronizarContas } = {}) {
+  const lote = parseInt(process.env.OUTBOUND_AUTO_LOTE, 10) || 0;
+  if (!sql || !outboundAtivo() || lote <= 0) return { iniciadas: 0, motivo: 'desligado' };
+  if (janelaComercial(agora) !== agora) return { iniciadas: 0, motivo: 'fora do horário comercial' };
+  const [b] = await sql`SELECT COUNT(*)::int AS n, MAX(atualizado_em) AS ult FROM outbound_contas`;
+  if (registros && municipios && (!b.n || agora - new Date(b.ult).getTime() > 30 * DIA)) await sincronizar(sql, { registros, municipios });
+  const [h] = await sql`
+    SELECT COUNT(*)::int AS n FROM mensagens
+     WHERE tipo = 'outbound' AND chave IN ('out-a-1', 'out-b-1', 'out-c-1')
+       AND created_at > date_trunc('day', NOW() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'`;
+  const falta = Math.max(0, lote - h.n);
+  if (!falta) return { iniciadas: 0, motivo: 'lote do dia completo' };
+  const alvo = await sql`SELECT cnpj FROM outbound_contas WHERE status = 'novo' AND email IS NOT NULL ORDER BY score DESC, km LIMIT ${falta}`;
+  let iniciadas = 0;
+  for (const a of alvo) if ((await iniciarSequencia(sql, a.cnpj)).ok) iniciadas++;
+  return { iniciadas };
+}
+
+// A construtora prospectada fez pedido (respondeu) ou pagou (cliente): a sequência para.
+export async function contaVirouPedido(sql, cnpj, status) {
+  const d = String(cnpj || '').replace(/\D/g, '');
+  if (!sql || d.length !== 14 || !['respondeu', 'cliente'].includes(status)) return false;
+  const r = await sql`
+    UPDATE outbound_contas SET status = ${status}, atualizado_em = NOW()
+     WHERE regexp_replace(cnpj, '[^0-9]', '', 'g') = ${d} AND status IN ('novo', 'em_sequencia', 'respondeu')
+    RETURNING cnpj`;
+  for (const c of r) await cancelarPorRef(sql, 'outbound', c.cnpj);
+  return r.length > 0;
+}
+
 export async function mudarStatusConta(sql, cnpj, status, nota) {
   const validos = ['novo', 'em_sequencia', 'respondeu', 'sair', 'cliente', 'descartado'];
   if (!validos.includes(status)) return { erro: 'status: ' + validos.join(', ') };
@@ -454,10 +500,5 @@ export function roteiroLigacao(p) {
     + 'Eu faço a renovação do começo ao fim, presencial. Dois minutos agora, ou prefere que eu mande o preço por e-mail?';
 }
 
-export const OBJECOES = [
-  ['Já temos consultor / fazemos internamente', 'Ótimo. Se precisarem de reforço na auditoria interna ou na reta final, o preço por hora está no site. Sem compromisso.'],
-  ['Está caro / sem verba agora', 'O preço é por hora (R$ 180), calculado pelo porte e pela distância. Ver o valor no site leva 1 minuto, e a forma de pagamento a gente combina.'],
-  ['A equipe não tem tempo, está toda em obra', 'Por isso o trabalho é presencial e em blocos: levanto as evidências com a equipe no canteiro, sem tirar ninguém da obra por dias.'],
-  ['A transição da ISO é só em 2029', 'O prazo final é 30/09/2029, mas a transição tem de caber numa auditoria até lá, e a agenda das certificadoras enche em 2028 e 2029. O diagnóstico grátis leva 5 minutos.'],
-  ['A certificadora já nos orienta', 'A certificadora não pode prestar consultoria para quem ela audita: é regra de imparcialidade. Ela aponta a não conformidade; resolver é com a empresa.'],
-];
+// Objeções da oferta única (comercial/index.js); /admin/operacao lê daqui.
+export { RESPOSTAS as OBJECOES } from '../comercial/index.js';

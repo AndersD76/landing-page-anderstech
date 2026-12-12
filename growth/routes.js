@@ -17,7 +17,7 @@ import { registrarLeadDeOrigem, origemDoLead } from './leads.js';
 import { METAS, decidir, relatorioMarkdown } from './regras.js';
 import { notifyNewLead } from '../emails.js';
 import { texto, normalizaEmail, emailValido, telefoneValido } from '../config/contato.js';
-import { processarFila, suprimir, sincronizarContas, iniciarSequencia, mudarStatusConta, roteiroLigacao, OBJECOES, outboundAtivo, reguaAtiva, emailAulaGratisAtivo } from './mensageria.js';
+import { processarFila, suprimir, sincronizarContas, iniciarSequencia, mudarStatusConta, roteiroLigacao, OBJECOES, outboundAtivo, reguaAtiva, emailAulaGratisAtivo, outboundAutomatico } from './mensageria.js';
 import { despacharGoogle, despacharMicrosoft, importarCustoGoogleAds, dataManagerConfigurado, uetConfigurado, adsCustoConfigurado } from './integracoes.js';
 import { whatsappConfigurado, assinaturaValida, mensagensDoPayload, registrarRecebidas } from './whatsapp.js';
 import { POSTS, PARCEIROS_ALVO, mensagemParceiro, FONTES } from './conteudo.js';
@@ -521,8 +521,7 @@ export function router({ adminAuth, send404 }) {
   r.post('/api/admin/operacao/contas/sincronizar', adminAuth, async (req, res) => {
     if (!sql) return res.status(503).json({ error: 'sem banco' });
     try {
-      const dist = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'distancias-passo-fundo.json'), 'utf8'));
-      res.json(await sincronizarContas(sql, { registros: dadosPbqph().registros, municipios: dist.municipios }));
+      res.json(await sincronizarContas(sql, { registros: dadosPbqph().registros, municipios: municipiosDist() }));
     } catch (err) {
       console.error('[outbound] sincronizar:', err.message);
       res.status(500).json({ error: 'Falha ao sincronizar: ' + err.message });
@@ -604,6 +603,9 @@ export function router({ adminAuth, send404 }) {
   return r;
 }
 
+let distCache = null;
+const municipiosDist = () => (distCache ||= JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'distancias-passo-fundo.json'), 'utf8')).municipios);
+
 // Rotinas em segundo plano. Cada uma só age com a credencial/flag dela.
 export function iniciarDespachoConversoes(sqlCli) {
   if (!sqlCli) return;
@@ -615,6 +617,10 @@ export function iniciarDespachoConversoes(sqlCli) {
     if (uetConfigurado()) despacharMicrosoft(sqlCli, contatoDe).catch(loga('microsoft'));
   }, 10 * 60_000).unref();
   setInterval(() => { processarFila(sqlCli, resend).catch(loga('fila')); }, 2 * 60_000).unref();
+  // Prospecção: lote do dia (só age com OUTBOUND_ATIVO + OUTBOUND_REMETENTE + OUTBOUND_AUTO_LOTE).
+  setInterval(() => {
+    outboundAutomatico(sqlCli, { registros: dadosPbqph().registros, municipios: municipiosDist() }).catch(loga('outbound automático'));
+  }, 30 * 60_000).unref();
   setInterval(() => { if (adsCustoConfigurado()) importarCustoGoogleAds(sqlCli).catch(loga('custo google ads')); }, 6 * 3600_000).unref();
 }
 

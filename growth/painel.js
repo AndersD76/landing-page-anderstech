@@ -10,6 +10,8 @@
 
 import crypto from 'crypto';
 import { TAREFAS } from './tarefas.js';
+import { placar, OFERTA, EXPERIMENTO, RESPOSTAS, ROTEIRO_RESPOSTA, LOTE_PADRAO_SUGERIDO } from '../comercial/index.js';
+import { MODELOS, SEQ_OUTBOUND } from './mensageria.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -53,7 +55,7 @@ async function seguro(p, padrao) {
 export async function dadosPainel(sql, dias = 30) {
   await seguro(sincronizarTarefas(sql), null);
   const intervalo = `${dias} days`;
-  const [tarefas, visitas, porOrigem, leads, conv, filas, seo, mudancas] = await Promise.all([
+  const [tarefas, visitas, porOrigem, leads, conv, filas, seo, mudancas, prospeccao] = await Promise.all([
     seguro(sql`SELECT chave, tipo, titulo, passos, minutos, status, mudou_em FROM tarefas_dono`, []),
     seguro(sql`SELECT COUNT(DISTINCT COALESCE(session_id, anonymous_id)) FILTER (WHERE event = 'page_view')::int AS sessoes,
                       COUNT(DISTINCT COALESCE(session_id, anonymous_id)) FILTER (WHERE event = 'cta_whatsapp_click')::int AS whatsapp,
@@ -86,12 +88,13 @@ export async function dadosPainel(sql, dias = 30) {
                    AND SUM(posicao * impressoes) / NULLIF(SUM(impressoes), 0) BETWEEN 4 AND 20
                 ORDER BY 3 DESC LIMIT 12`, []),
     seguro(sql`SELECT ts, tipo, texto FROM seo_anotacoes ORDER BY ts DESC LIMIT 10`, []),
+    seguro(placar(sql), null),
   ]);
   const ordem = new Map(TAREFAS.map((t, i) => [t.chave, i]));
   return {
     dias,
     tarefas: tarefas.filter(t => ordem.has(t.chave)).sort((a, b) => ordem.get(a.chave) - ordem.get(b.chave)),
-    visitas: visitas[0] || {}, porOrigem, leads: leads[0] || {}, conv, filas, seo, mudancas,
+    visitas: visitas[0] || {}, porOrigem, leads: leads[0] || {}, conv, filas, seo, mudancas, prospeccao,
   };
 }
 
@@ -104,6 +107,27 @@ function cartaoTarefa(t) {
   return `<div class="card"><b>${esc(t.titulo)}</b> <span>· ${t.tipo === 'decisao' ? 'decisão' : 'tarefa'}${t.minutos ? ` · ${t.minutos} min` : ''}</span>
 <p>${esc(t.passos)}</p>
 <form method="post" action="/admin/crescimento/tarefa"><input type="hidden" name="chave" value="${esc(t.chave)}">${botoes}</form></div>`;
+}
+
+// Prospecção (comercial/index.js): estado, placar, decisão do experimento e prévia dos e-mails.
+// A prévia usa empresa fictícia: nenhum dado de conta real aparece aqui.
+function secaoProspeccao(p) {
+  if (!p) return '';
+  const faltam = [];
+  if (process.env.OUTBOUND_ATIVO !== 'true') faltam.push('OUTBOUND_ATIVO=true');
+  if (!process.env.OUTBOUND_REMETENTE) faltam.push('OUTBOUND_REMETENTE');
+  if (!(parseInt(process.env.OUTBOUND_AUTO_LOTE, 10) > 0)) faltam.push(`OUTBOUND_AUTO_LOTE=${LOTE_PADRAO_SUGERIDO}`);
+  const c = p.contas, m = p.mensagens, v = p.conversoes, meta = EXPERIMENTO.metaSemana1;
+  const amostra = { empresa: 'Construtora Exemplo', validade: '2027-03-31', km: 161, uf: 'RS', segmento: 'a' };
+  const previa = SEQ_OUTBOUND.A.map(([k, dia]) => `<details><summary>Dia ${dia}: ${esc(MODELOS[k].assunto(amostra))}</summary><div class="card">${MODELOS[k].html('previa', amostra)}</div></details>`).join('');
+  return `<h2>Prospecção: ${esc(OFERTA.nome)}</h2>
+<p class="sub">${esc(OFERTA.publico)}. ${esc(OFERTA.canal)}.</p>
+<div class="card"><b>${faltam.length ? 'Desligada' : 'Ligada'}</b> · ${faltam.length ? 'falta no Railway: ' + faltam.map(esc).join(', ') : `lote de ${n(process.env.OUTBOUND_AUTO_LOTE)} construtoras por dia útil`}<br><b>Decisão do experimento:</b> ${esc(p.veredito.texto)}</div>
+<div class="tab"><table><thead><tr><th>Construtoras na base</th><th>Com e-mail</th><th>Na fila</th><th>Iniciadas</th><th>E-mails enviados</th><th>Erros</th><th>Clicaram</th><th>Saíram</th><th>Pedidos</th><th>Vendas</th><th>Receita líquida</th></tr></thead>
+<tbody><tr><td>${n(c.total)}</td><td>${n(c.com_email)}</td><td>${n(c.na_fila)}</td><td>${n(c.iniciadas)}</td><td>${n(m.enviados)}</td><td>${n(m.erros)}</td><td>${n(m.contasClicaram)}</td><td>${n(c.sairam)}</td><td>${n(v.checkouts)}</td><td>${n(v.vendas)}</td><td>${brl(v.receita)}</td></tr></tbody></table></div>
+<details><summary>Hipótese, meta e critérios</summary><div class="card"><p>${esc(EXPERIMENTO.hipotese)}</p><p><b>Ação:</b> ${esc(EXPERIMENTO.acao)}</p><p><b>Meta da 1ª semana:</b> ${n(meta.contasIniciadas)} construtoras iniciadas, ${n(meta.contasQueClicaram)} que clicaram ou ${n(meta.checkouts)} pedido. <b>Indicador:</b> ${esc(EXPERIMENTO.indicador)}</p><ul>${EXPERIMENTO.criterios.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></details>
+<details><summary>Os e-mails (prévia com empresa fictícia)</summary>${previa}</details>
+<details><summary>Quando a construtora responder</summary><div class="card"><ol>${ROTEIRO_RESPOSTA.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="tab"><table><tbody>${RESPOSTAS.map(([o, r]) => `<tr><td><b>${esc(o)}</b></td><td>${esc(r)}</td></tr>`).join('')}</tbody></table></div></div></details>`;
 }
 
 export function htmlPainel(d) {
@@ -137,10 +161,11 @@ ${d.porOrigem.length ? `<h3>Visitas por origem (utm_source)</h3><div class="tab"
 ${fila('Leads novos sem resposta (contatar agora)', f.leads, '/admin')}
 ${fila('Vendas de consultoria pagas (30 dias): emitir NF', f.consultoria, '/admin')}
 ${fila('Vendas de curso EAD pagas (30 dias)', f.ead, '/admin')}
-${fila('Ligações agendadas (outbound)', f.ligacoes, '/admin/operacao')}
 ${fila('Páginas em revisão (aprovar antes de publicar)', f.revisao, '/admin/organico')}
 ${fila('Fila de SEO (títulos, reforço, atualização)', f.seo, '/admin/organico')}
 </tbody></table></div>
+
+${secaoProspeccao(d.prospeccao)}
 
 <h2>SEO: buscas na posição 4–20 (28 dias)</h2>
 ${d.seo.length ? `<div class="tab"><table><thead><tr><th>Busca</th><th>Página</th><th>Impressões</th><th>Cliques</th><th>Posição</th></tr></thead><tbody>${d.seo.map(s => `<tr><td>${esc(s.consulta)}</td><td>${esc(String(s.pagina).replace(/^https?:\/\/[^/]+/, ''))}</td><td>${n(s.impressoes)}</td><td>${n(s.cliques)}</td><td>${s.posicao}</td></tr>`).join('')}</tbody></table></div>` : '<div class="vazio">Sem dados do Search Console ainda.</div>'}

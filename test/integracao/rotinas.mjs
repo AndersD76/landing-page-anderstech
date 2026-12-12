@@ -91,6 +91,32 @@ assert.equal(recusada.status, 'erro', 'recusa do Resend marcada como enviada');
 assert.match(recusada.erro, /not verified/);
 ok('fila: envia com descadastro em 1 clique e UTM; suprimido não recebe');
 
+// Prospecção: lote automático (OUTBOUND_AUTO_LOTE), e-mail com a oferta única e parada quando vira pedido.
+Object.assign(process.env, { OUTBOUND_ATIVO: 'true', OUTBOUND_REMETENTE: 'Daniel <daniel@remetente.test>', OUTBOUND_AUTO_LOTE: '2' });
+for (const [i, cnpj] of ['11222333000181', '45723174000110', '04252011000110'].entries()) {
+  await sql`INSERT INTO outbound_contas (cnpj, empresa, municipio, uf, km, nivel, validade, segmento, score, motivos, email, status)
+            VALUES (${cnpj}, ${'Construtora Lote ' + i}, 'Ajuricaba', 'RS', 161, 'A', '2027-02-28', 'A', ${80 - i}, 'teste', ${'obra' + i + '@lote.test'}, 'novo')`;
+}
+const terca10h = Date.parse('2026-12-15T13:00:00Z'); // 10h em Brasília, dia útil
+assert.equal((await men.outboundAutomatico(sql, { agora: Date.parse('2026-12-13T13:00:00Z') })).motivo, 'fora do horário comercial');
+const lote1 = await men.outboundAutomatico(sql, { agora: terca10h });
+assert.equal(lote1.iniciadas, 2);
+assert.equal((await men.outboundAutomatico(sql, { agora: terca10h })).motivo, 'lote do dia completo');
+const seqLote = await sql`SELECT chave, tipo FROM mensagens WHERE ref_tipo = 'outbound' ORDER BY agendada_para`;
+assert.equal(seqLote.length, 6); assert.ok(seqLote.every(x => x.tipo === 'outbound'), 'sequência criou tarefa manual');
+const [naoIniciada] = await sql`SELECT status FROM outbound_contas WHERE cnpj = '04252011000110'`;
+assert.equal(naoIniciada.status, 'novo', 'iniciou fora da ordem de pontuação');
+const out1 = men.renderizar('out-a-1', 'a'.repeat(36), { empresa: 'Construtora Lote 0', validade: '2027-02-28', km: 161, segmento: 'a' });
+assert.match(out1.assunto, /PBQP-H da Construtora Lote 0 vence em fevereiro de 2027/);
+assert.match(decodeURIComponent(out1.html), /\/contratar\?servico=auditoria-interna&utm_source=anderstech&utm_medium=email&utm_campaign=outbound-pbqph-a&utm_content=e1/);
+assert.match(out1.html, /a partir de <b>R\$\s?3\.312,00<\/b>/);
+assert.match(out1.html, /Não quero mais receber/);
+assert.equal(await men.contaVirouPedido(sql, '11.222.333/0001-81', 'respondeu'), true);
+const pendentes = await sql`SELECT status FROM mensagens WHERE ref_tipo = 'outbound' AND ref_id = '11222333000181'`;
+assert.ok(pendentes.every(x => x.status !== 'agendada'), 'sequência não parou com o pedido');
+for (const k of ['OUTBOUND_ATIVO', 'OUTBOUND_REMETENTE', 'OUTBOUND_AUTO_LOTE']) delete process.env[k];
+ok('prospecção: lote automático de 2/dia por pontuação, só em dia útil, 3 e-mails sem tarefa, oferta com preço e UTM, para quando vira pedido');
+
 // Integrações com APIs simuladas.
 const integ = await imp('growth/integracoes.js');
 const conv = await imp('growth/conversoes.js');

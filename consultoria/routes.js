@@ -28,7 +28,7 @@ import { consultoriaNovoPedido, consultoriaPagoAnders, consultoriaPagoCliente, c
 import { registrarConversao, estornarConversao } from '../growth/conversoes.js';
 import { origemDoLead, registrarLeadDeOrigem, marcarLeadGanho } from '../growth/leads.js';
 import { pagamentoConfere } from '../growth/pagamento.js';
-import { aoCheckout, aoCobrancaVencida, aoConsultoriaPaga } from '../growth/mensageria.js';
+import { aoCheckout, aoCobrancaVencida, aoConsultoriaPaga, contaVirouPedido } from '../growth/mensageria.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const APP_URL = process.env.APP_URL || 'https://anderstech.net';
@@ -86,7 +86,7 @@ router.get('/api/consultoria/catalogo', (req, res) => {
     contratoVersao: CONTRATO_VERSAO,
     whatsapp: EMPRESA.whatsapp,
     distanciaMaxima: DISTANCIA_MAXIMA,
-    servicos: SERVICOS.map(({ slug, nome, horas, tipo, perguntaProjeto, prazos }) => ({ slug, nome, horas, tipo, perguntaProjeto: Boolean(perguntaProjeto), prazos: prazos || null })),
+    servicos: SERVICOS.map(({ slug, nome, horas, tipo, perguntaProjeto, prazos, escopo }) => ({ slug, nome, horas, tipo, perguntaProjeto: Boolean(perguntaProjeto), prazos: prazos || null, escopo: escopo || null })),
     cidades: DIST.municipios.map(({ ibge, nome, uf }) => ({ ibge, nome, uf })),
   });
 });
@@ -163,6 +163,8 @@ router.post('/api/consultoria/pedido', limite(10), async (req, res) => {
         ${origem.atribuicao ? JSON.stringify(origem.atribuicao) : null}::jsonb, ${origem.canal}, ${origem.consent_marketing}, ${origem.parceiro_codigo}
       ) RETURNING *
     `;
+    // Construtora que estava na prospecção fez pedido: a sequência de e-mails para.
+    await contaVirouPedido(sql, c.cnpj, 'respondeu').catch(e => console.error('[outbound] pedido:', e.message));
     // Pedido também é lead (caixa única) e início de checkout (livro de conversões).
     await registrarConversao(sql, { evento: 'checkout_started', refTipo: 'consultoria_pedido', refId: pedido.id, valor: opcao.total, origem });
     await registrarLeadDeOrigem(sql, {
@@ -379,6 +381,7 @@ export async function tratarWebhookConsultoria(event, payment) {
       origem: { canal: p.canal, atribuicao: p.atribuicao, parceiro_codigo: p.parceiro_codigo, consent_marketing: p.consent_marketing },
     });
     await marcarLeadGanho(sql, 'consultoria_pedido', p.id);
+    await contaVirouPedido(sql, p.cnpj, 'cliente').catch(e => console.error('[outbound] cliente:', e.message));
     await aoConsultoriaPaga(sql, { refId: p.id, email: p.email }).catch(e => console.error('[regua] indicação:', e.message));
     try {
       await enviaContrato(atual);
