@@ -11,7 +11,9 @@
 import crypto from 'crypto';
 import { TAREFAS } from './tarefas.js';
 import { placar, OFERTA, EXPERIMENTO, RESPOSTAS, ROTEIRO_RESPOSTA, LOTE_PADRAO_SUGERIDO } from '../comercial/index.js';
-import { MODELOS, SEQ_OUTBOUND } from './mensageria.js';
+import { MODELOS, SEQ_OUTBOUND, montarContas } from './mensageria.js';
+import { dados as dadosPbqph } from '../pbqph/dados.js';
+import { readFileSync } from 'node:fs';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -109,6 +111,16 @@ function cartaoTarefa(t) {
 <form method="post" action="/admin/crescimento/tarefa"><input type="hidden" name="chave" value="${esc(t.chave)}">${botoes}</form></div>`;
 }
 
+// Antes da 1ª sincronização a tabela de contas está vazia: mostra o tamanho da base pelo
+// cadastro do SiAC versionado (data/pbqph-siac.json), para a decisão de ligar ter número.
+export function baseSiac(hoje = new Date()) {
+  try {
+    const dist = JSON.parse(readFileSync(new URL('../data/distancias-passo-fundo.json', import.meta.url), 'utf8')).municipios;
+    const contas = montarContas(dadosPbqph().registros, dist, hoje);
+    return { total: contas.length, vencem12m: contas.filter(c => c.segmento === 'A').length };
+  } catch (err) { console.error('[painel crescimento] base SiAC:', err.message); return null; }
+}
+
 // Prospecção (comercial/index.js): estado, placar, decisão do experimento e prévia dos e-mails.
 // A prévia usa empresa fictícia: nenhum dado de conta real aparece aqui.
 function secaoProspeccao(p) {
@@ -118,11 +130,12 @@ function secaoProspeccao(p) {
   if (!process.env.OUTBOUND_REMETENTE) faltam.push('OUTBOUND_REMETENTE');
   if (!(parseInt(process.env.OUTBOUND_AUTO_LOTE, 10) > 0)) faltam.push(`OUTBOUND_AUTO_LOTE=${LOTE_PADRAO_SUGERIDO}`);
   const c = p.contas, m = p.mensagens, v = p.conversoes, meta = EXPERIMENTO.metaSemana1;
+  const base = !c.total ? baseSiac() : null;
   const amostra = { empresa: 'Construtora Exemplo', validade: '2027-03-31', km: 161, uf: 'RS', segmento: 'a' };
   const previa = SEQ_OUTBOUND.A.map(([k, dia]) => `<details><summary>Dia ${dia}: ${esc(MODELOS[k].assunto(amostra))}</summary><div class="card">${MODELOS[k].html('previa', amostra)}</div></details>`).join('');
   return `<h2>Prospecção: ${esc(OFERTA.nome)}</h2>
 <p class="sub">${esc(OFERTA.publico)}. ${esc(OFERTA.canal)}.</p>
-<div class="card"><b>${faltam.length ? 'Desligada' : 'Ligada'}</b> · ${faltam.length ? 'falta no Railway: ' + faltam.map(esc).join(', ') : `lote de ${n(process.env.OUTBOUND_AUTO_LOTE)} construtoras por dia útil`}<br><b>Decisão do experimento:</b> ${esc(p.veredito.texto)}</div>
+<div class="card"><b>${faltam.length ? 'Desligada' : 'Ligada'}</b> · ${faltam.length ? 'falta no Railway: ' + faltam.map(esc).join(', ') : `lote de ${n(process.env.OUTBOUND_AUTO_LOTE)} construtoras por dia útil`}<br><b>Decisão do experimento:</b> ${esc(p.veredito.texto)}${base ? `<br><b>Base:</b> ${n(base.total)} construtoras no cadastro do SiAC a até 300 km, ${n(base.vencem12m)} com certificado vencendo em até 12 meses. A base entra no banco, com os e-mails públicos do SiAC, quando a prospecção for ligada.` : ''}</div>
 <div class="tab"><table><thead><tr><th>Construtoras na base</th><th>Com e-mail</th><th>Na fila</th><th>Iniciadas</th><th>E-mails enviados</th><th>Erros</th><th>Clicaram</th><th>Saíram</th><th>Pedidos</th><th>Vendas</th><th>Receita líquida</th></tr></thead>
 <tbody><tr><td>${n(c.total)}</td><td>${n(c.com_email)}</td><td>${n(c.na_fila)}</td><td>${n(c.iniciadas)}</td><td>${n(m.enviados)}</td><td>${n(m.erros)}</td><td>${n(m.contasClicaram)}</td><td>${n(c.sairam)}</td><td>${n(v.checkouts)}</td><td>${n(v.vendas)}</td><td>${brl(v.receita)}</td></tr></tbody></table></div>
 <details><summary>Hipótese, meta e critérios</summary><div class="card"><p>${esc(EXPERIMENTO.hipotese)}</p><p><b>Ação:</b> ${esc(EXPERIMENTO.acao)}</p><p><b>Meta da 1ª semana:</b> ${n(meta.contasIniciadas)} construtoras iniciadas, ${n(meta.contasQueClicaram)} que clicaram ou ${n(meta.checkouts)} pedido. <b>Indicador:</b> ${esc(EXPERIMENTO.indicador)}</p><ul>${EXPERIMENTO.criterios.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></details>
