@@ -82,7 +82,16 @@ npm run seed
   `setup │ nodejs_22` no log de build (`railway logs --build <id>`) ao mexer em deploy.
 - `npm run test:integracao` sobe o servidor inteiro sobre Postgres em memória (PGlite) e
   passa por todos os fluxos (leads, conversões, parceiros, iscas, WhatsApp, outbound,
-  régua, rotinas). Roda no CI. Use ao mexer em SQL.
+  régua, rotinas). Roda no CI. Use ao mexer em SQL. `test/integracao/compra-sandbox.mjs`
+  faz a compra de consultoria ponta a ponta com Asaas e Resend **simulados** (`ASAAS_API_URL`
+  e `RESEND_BASE_URL` apontando para servidores locais): a única chave do Asaas é a de
+  produção (`$aact_prod_`) e nunca entra em teste.
+- **Estorno é conversão** (`payment_refunded`, desde 12/12/2026): fica no livro, a receita dos
+  painéis é líquida, e Meta/Google/Microsoft só recebem `EVENTOS_PLATAFORMA`.
+- **Prospecção PBQP-H** (`comercial/index.js` + `growth/mensageria.js`): oferta única
+  (auditoria interna, compra no `/contratar`), 3 e-mails em 10 dias, sem tarefa manual. Só sai
+  com `OUTBOUND_ATIVO=true` + `OUTBOUND_REMETENTE`; com `OUTBOUND_AUTO_LOTE=N` o app inicia N
+  construtoras por dia útil sozinho. Placar e decisão do experimento no painel de crescimento.
 - GA4 **só existe quando `NODE_ENV=production`** ou `RAILWAY_ENVIRONMENT=production`.
   Em dev, nenhum evento sai — não é bug. Mesmo em produção, **nada vai ao Google antes do
   "sim"**: o modo avançado mandava page_view sem cookie antes da escolha e perdia a página
@@ -270,7 +279,8 @@ blog/               posts → /blog/<slug>
 cases/              gerador de case (validate.js, pdf.js, render.js) → /cases/<slug>
 glossario/          glossário SSR (terms.js + render.js)
 ead/                cursos, checkout Asaas, cupons (regra em ead/cupons.js, painel em /admin/cupons), certificados
-consultoria/        venda de consultoria no site: preco.js (regra), contrato.js (texto + PDF), routes.js
+consultoria/        venda de consultoria no site: preco.js (regra e escopo), contrato.js (texto + PDF), routes.js
+comercial/          oferta única da prospecção, preço por conta, experimento, objeções e placar
 data/distancias-passo-fundo.json  km por estrada até 504 municípios (scripts/distancias-passo-fundo.mjs)
 growth/             atribuição (cookie at_attr), livro de conversões e envio às plataformas, caixa
                     única de leads + score, parceiros (/p/<código>), regras de corte de mídia,
