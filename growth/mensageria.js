@@ -77,7 +77,7 @@ const linkOferta = (t, p, conteudo) => link(t, OFERTA.caminho, 'outbound-pbqph-'
 export const MODELOS = {
   // Outbound PBQP-H — segmento A (certificado vence nos próximos 12 meses), B (vencido no
   // snapshot) e C (estável). Oferta única: auditoria interna (comercial/index.js).
-  // [REVISAR] textos reescritos em 12/12/2026; nada sai antes de OUTBOUND_ATIVO.
+  // Textos aprovados pelo Daniel em 12/12/2026; nada sai antes de OUTBOUND_ATIVO.
   'out-a-1': {
     assunto: (p) => `PBQP-H da ${p.empresa} vence em ${mes(p.validade)}`,
     html: (t, p) => `<p>Olá.</p><p>Pelo cadastro público do SiAC, o certificado PBQP-H da <b>${esc(p.empresa)}</b> vence em ${mes(p.validade)}. Antes da auditoria da certificadora, a auditoria interna do ciclo precisa estar feita e registrada.</p><p>Eu faço essa auditoria interna: 16 horas presenciais, no escritório e na obra, com relatório das constatações para dar tempo de corrigir antes da certificadora. Atendo a partir de Passo Fundo, a ${esc(p.km)} km de vocês, com o deslocamento incluído.</p><p>${frasePreco(p)}O preço exato e a contratação estão no site:</p>${btn(linkOferta(t, p, 'e1'), 'Ver o preço e contratar')}<p>Daniel Anders · Anders Tech · WhatsApp ${esc(EMPRESA.whatsappFormatado)}</p>`,
