@@ -13,7 +13,7 @@
     "optimize:images": "node scripts/optimize-images.mjs",
     "migrate": "node -e \"import('./db/migrate.js').then(async m=>{const {neon}=await import('@neondatabase/serverless');await m.runMigrations(process.env.DATABASE_URL?neon(process.env.DATABASE_URL):null)})\"",
     "indexnow": "node scripts/indexnow.mjs",
-    "test:integracao": "node --import ./test/integracao/registra.mjs test/integracao/rotinas.mjs && node --import ./test/integracao/registra.mjs test/integracao/aula-gratis.mjs && node test/integracao/fluxos-http.mjs"
+    "test:integracao": "node --import ./test/integracao/registra.mjs test/integracao/rotinas.mjs && node --import ./test/integracao/registra.mjs test/integracao/aula-gratis.mjs && node test/integracao/fluxos-http.mjs && node test/integracao/compra-sandbox.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",
