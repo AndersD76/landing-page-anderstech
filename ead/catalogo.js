@@ -49,6 +49,8 @@ const ISO = ['iso-9001-2015-interpretacao', 'auditor-interno-iso-9001'];
 const ROTAS = [
   [/^\/consultoria-iso-9001-[a-z-]+$/, ISO],
   [/^\/iso-9001$/, ISO],
+  // Guia da 2026 (página fixa, fora do motor): o curso tem o módulo da transição.
+  [/^\/iso-9001-2026$/, ['iso-9001-2015-interpretacao']],
   [/^\/iso-9001-metalurgica$/, ['iso-9001-2015-interpretacao', '5s-pratica-industrial']],
   [/^\/iso-9001-construtora$/, ISO],
   [/^\/iso-9001-cooperativa-agricola$/, ['iso-9001-2015-interpretacao', 'gestao-processos-indicadores']],
