@@ -13,6 +13,9 @@ export const CURSOS = {
     tema: 'ISO 9001',
     ancora: 'Curso de ISO 9001 online: interpretação dos requisitos',
     resumo: 'Cada requisito da norma explicado com exemplos da indústria, para aplicar na sua empresa.',
+    // Está na descrição do curso no banco ("Inclui módulo sobre a ISO 9001:2026"), mas
+    // escondido no meio do texto, e quem chega pelo Google procura justamente a 2026.
+    destaque: 'Inclui o módulo da ISO 9001:2026 e da transição até 30/09/2029.',
   },
   'auditor-interno-iso-9001': {
     tituloBusca: 'Curso de Auditor Interno ISO 9001 online com certificado',
@@ -62,6 +65,25 @@ export function cursosDaRota(urlPath) {
 
 const esc = (t) => String(t == null ? '' : t)
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * Oferta principal das páginas do motor orgânico e das iscas (12/12/2026): o curso
+ * do assunto, com a 1ª aula grátis como único botão; a consultoria vira um link
+ * secundário. Sem preço aqui pelo mesmo motivo do bloco abaixo: o preço mora no
+ * banco e aparece na página do curso.
+ */
+export function blocoOfertaCurso(slug, { comercial = '/contratar', origem = '' } = {}) {
+  const k = CURSOS[slug];
+  if (!k) return '';
+  const o = esc(origem);
+  return '<div class="oferta-curso" style="border:2px solid #0b1730;border-radius:8px;background:#fff;color:#0b1730;padding:20px 22px;margin:28px 0">'
+    + '<b style="display:block;font-size:19px;color:#0b1730;margin-bottom:6px">Aprenda a aplicar isso na sua empresa, no seu ritmo</b>'
+    + `<p style="margin:0 0 6px;line-height:1.55"><a href="/ead/curso/${slug}" data-cta-produto="oferta-curso-ver-${o}" style="color:#0b1730;font-weight:700">${esc(k.ancora)}</a>. ${esc(k.resumo)}${k.destaque ? ' ' + esc(k.destaque) : ''}</p>`
+    + '<p style="margin:0 0 14px;font-size:14px;color:#46577a">Online, com certificado de conclusão. Pix, cartão ou boleto, com garantia de 7 dias. A 1ª aula abre assim que você cria a conta, sem pagar nada.</p>'
+    + `<a href="/ead/curso/${slug}/comecar" data-cta-produto="oferta-curso-aula-gratis-${o}" style="display:inline-block;background:#d80a0a;color:#fff;font-weight:700;padding:13px 22px;text-decoration:none;border-radius:6px">Fazer a 1ª aula grátis</a>`
+    + `<p style="margin:14px 0 0;font-size:14px;color:#46577a">Prefere um consultor dentro da empresa? <a href="${esc(comercial)}" data-cta-produto="${o}" style="color:#0b1730;font-weight:700">Veja o preço da consultoria</a> (presencial, a até 300 km de Passo Fundo).</p>`
+    + '</div>';
+}
 
 /**
  * Bloco "Cursos online" das páginas de serviço e de cidade (inject.js). Sem preço

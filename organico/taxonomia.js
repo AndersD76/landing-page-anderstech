@@ -4,18 +4,22 @@
 // at-*), pela telemetria (props obrigatórias dos eventos de isca), pelo painel e
 // pela produção contínua.
 
+// `curso`: o curso EAD que a página oferece como compra principal (12/12/2026). O
+// tráfego do motor é nacional e a consultoria só atende a até 300 km de Passo Fundo:
+// sem o curso, quem chegava de fora do RS não tinha nada para comprar. Cluster sem
+// curso (custo) continua oferecendo só a consultoria.
 export const CLUSTERS = {
-  'iso-9001-2026': { nome: 'ISO 9001:2026 e transição', pilar: '/iso-9001-2026', comercial: '/contratar?servico=iso-9001', isca: 'diagnostico-transicao-2026' },
-  'iso-9001': { nome: 'ISO 9001: implantação e certificação', pilar: '/iso-9001', comercial: '/contratar?servico=iso-9001', isca: 'checklist-iso-9001' },
-  'requisitos': { nome: 'Requisitos da ISO 9001 explicados', pilar: '/norma-iso-9001', comercial: '/contratar?servico=manutencao-sgq', isca: 'matriz-transicao-2015-2026' },
-  'auditoria': { nome: 'Auditoria interna', pilar: '/quanto-custa-auditoria-interna', comercial: '/contratar?servico=auditoria-interna', isca: 'checklist-auditoria-interna' },
-  'riscos': { nome: 'Riscos e oportunidades', pilar: '/norma-iso-9001/6-1', comercial: '/contratar?servico=manutencao-sgq', isca: 'planilha-riscos-oportunidades' },
-  'nao-conformidade': { nome: 'Não conformidade e ação corretiva', pilar: '/norma-iso-9001/10-2', comercial: '/contratar?servico=manutencao-sgq', isca: 'plano-acao-nao-conformidade' },
-  'analise-critica': { nome: 'Análise crítica pela direção', pilar: '/norma-iso-9001/9-3', comercial: '/contratar?servico=manutencao-sgq', isca: 'modelo-ata-analise-critica-2026' },
-  'pbqp-h': { nome: 'PBQP-H e SiAC', pilar: '/pbqp-h', comercial: '/contratar?servico=pbqp-h', isca: 'checklist-renovacao-pbqp-h' },
+  'iso-9001-2026': { nome: 'ISO 9001:2026 e transição', pilar: '/iso-9001-2026', comercial: '/contratar?servico=iso-9001', isca: 'diagnostico-transicao-2026', curso: 'iso-9001-2015-interpretacao' },
+  'iso-9001': { nome: 'ISO 9001: implantação e certificação', pilar: '/iso-9001', comercial: '/contratar?servico=iso-9001', isca: 'checklist-iso-9001', curso: 'iso-9001-2015-interpretacao' },
+  'requisitos': { nome: 'Requisitos da ISO 9001 explicados', pilar: '/norma-iso-9001', comercial: '/contratar?servico=manutencao-sgq', isca: 'matriz-transicao-2015-2026', curso: 'iso-9001-2015-interpretacao' },
+  'auditoria': { nome: 'Auditoria interna', pilar: '/quanto-custa-auditoria-interna', comercial: '/contratar?servico=auditoria-interna', isca: 'checklist-auditoria-interna', curso: 'auditor-interno-iso-9001' },
+  'riscos': { nome: 'Riscos e oportunidades', pilar: '/norma-iso-9001/6-1', comercial: '/contratar?servico=manutencao-sgq', isca: 'planilha-riscos-oportunidades', curso: 'iso-9001-2015-interpretacao' },
+  'nao-conformidade': { nome: 'Não conformidade e ação corretiva', pilar: '/norma-iso-9001/10-2', comercial: '/contratar?servico=manutencao-sgq', isca: 'plano-acao-nao-conformidade', curso: 'iso-9001-2015-interpretacao' },
+  'analise-critica': { nome: 'Análise crítica pela direção', pilar: '/norma-iso-9001/9-3', comercial: '/contratar?servico=manutencao-sgq', isca: 'modelo-ata-analise-critica-2026', curso: 'iso-9001-2015-interpretacao' },
+  'pbqp-h': { nome: 'PBQP-H e SiAC', pilar: '/pbqp-h', comercial: '/contratar?servico=pbqp-h', isca: 'checklist-renovacao-pbqp-h', curso: 'auditor-interno-iso-9001' },
   'custo': { nome: 'Custo e prazo da certificação', pilar: '/quanto-custa-certificacao-iso', comercial: '/contratar', isca: 'calculadora-preco' },
-  'processos': { nome: 'Processos, indicadores e 5S', pilar: '/servicos', comercial: '/contratar?servico=mapeamento-processos', isca: 'modelo-politica-qualidade' },
-  'glossario': { nome: 'Glossário da qualidade', pilar: '/glossario', comercial: '/contratar', isca: 'checklist-iso-9001' },
+  'processos': { nome: 'Processos, indicadores e 5S', pilar: '/servicos', comercial: '/contratar?servico=mapeamento-processos', isca: 'modelo-politica-qualidade', curso: 'gestao-processos-indicadores' },
+  'glossario': { nome: 'Glossário da qualidade', pilar: '/glossario', comercial: '/contratar', isca: 'checklist-iso-9001', curso: 'iso-9001-2015-interpretacao' },
 };
 
 // Rota → [tipo de página, cluster, consulta-alvo]. Página do banco traz os

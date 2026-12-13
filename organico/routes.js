@@ -16,6 +16,7 @@ import { destinoConsolidado } from './consolidacao.js';
 import { REQUISITOS, slugRequisito } from './normas.js';
 import { ISCAS, iscaInfo, previa, pdfIsca } from './iscas.js';
 import { CLUSTERS } from './taxonomia.js';
+import { blocoOfertaCurso } from '../ead/catalogo.js';
 import { dados as dadosPbqph } from '../pbqph/dados.js';
 import { validarContato, primeiroNome } from '../config/contato.js';
 import { registrarLeadDeOrigem, origemDoLead } from '../growth/leads.js';
@@ -175,7 +176,7 @@ export function router({ adminAuth, send404 }) {
 <input id="fWeb" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
 <button type="submit" style="margin-top:12px;background:#d80a0a;color:#fff;border:0;padding:12px 20px;border-radius:6px;font-weight:700;cursor:pointer">Receber o PDF</button>
 <div id="fMsg" role="status" style="margin-top:10px"></div></form>
-<p style="margin-top:20px">Precisa aplicar na empresa? <a href="${c.comercial}" data-cta-produto="${esc(i.id)}">Veja o preço da consultoria na hora</a> · <a href="${c.pilar}">Guia do tema</a></p></div>
+${(c.curso && blocoOfertaCurso(c.curso, { comercial: c.comercial, origem: i.id })) || `<p style="margin-top:20px">Precisa aplicar na empresa? <a href="${c.comercial}" data-cta-produto="${esc(i.id)}">Veja o preço da consultoria na hora</a></p>`}<p style="margin-top:12px"><a href="${c.pilar}">Guia do tema</a></p></div>
 <script>(function(){var f=document.getElementById('fi'),m=document.getElementById('fMsg');f.addEventListener('submit',function(e){e.preventDefault();var v=function(x){return document.getElementById(x).value};if(!v('fEmail')){m.textContent='Informe o e-mail.';return}m.textContent='Enviando…';
 fetch('/api/iscas/${esc(i.id)}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nome:v('fNome'),email:v('fEmail'),empresa:v('fEmpresa'),website:v('fWeb'),optin_marketing:document.getElementById('fOptin').checked,atrib:window.anders&&window.anders.atrib?window.anders.atrib():null})})
 .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){if(!x.ok){m.textContent=x.j.error||'Não foi possível enviar.';return}m.textContent='Pronto: o PDF foi para o seu e-mail.';if(window.anders){window.anders.isca('isca_concluida','${esc(i.id)}');window.anders.isca('lead_capturado','${esc(i.id)}');window.anders.identify({email:v('fEmail')})}})

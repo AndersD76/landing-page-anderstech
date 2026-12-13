@@ -7,6 +7,7 @@ import { REQUISITOS, paginaDoRequisito, slugRequisito } from './normas.js';
 import { CLUSTERS } from './taxonomia.js';
 import { blocoIsca, barraIscaCelular, iscaInfo } from './iscas.js';
 import { TERMOS_BY_SLUG } from '../glossario/terms.js';
+import { blocoOfertaCurso } from '../ead/catalogo.js';
 import { CONSOLIDADAS, semConsolidadas } from './consolidacao.js';
 
 const SITE = 'https://anderstech.net';
@@ -178,7 +179,7 @@ ${p.faq && p.faq.length ? `<h2>Perguntas frequentes</h2><div class="mo-faq">${p.
 ${links.length ? `<h2>Leia também</h2><ul>${links.map(s => `<li><a href="/${s}">${esc(titulosPorSlug.get(s) || s)}</a></li>`).join('')}</ul>` : ''}
 <p><a href="${cluster.pilar}">Guia completo: ${esc(cluster.nome)}</a></p>
 ${blocoIsca(iscaId, 'fim')}
-<div class="mo-cta"><b>Precisa aplicar isso na sua empresa?</b><br>O preço da consultoria sai na hora pelo porte e pela cidade: <a href="${cluster.comercial}" data-cta-produto="${esc(p.slug)}">ver o preço</a>. Atendimento presencial a até 300 km de Passo Fundo.</div>
+${(cluster.curso && blocoOfertaCurso(cluster.curso, { comercial: cluster.comercial, origem: p.slug })) || `<div class="mo-cta"><b>Precisa aplicar isso na sua empresa?</b><br>O preço da consultoria sai na hora pelo porte e pela cidade: <a href="${cluster.comercial}" data-cta-produto="${esc(p.slug)}">ver o preço</a>. Atendimento presencial a até 300 km de Passo Fundo.</div>`}
 ${p.fontes && p.fontes.length ? `<h2>Fontes</h2><ul class="mo-fonte">${p.fontes.map(f => `<li><a href="${esc(f.url)}" rel="noopener" target="_blank">${esc(f.nome)}</a>${f.data ? ` (${esc(f.data)})` : ''}</li>`).join('')}</ul>` : ''}
 <p class="mo-fonte">${ia} <a href="/politica-editorial">Política editorial</a>. Viu um erro? <a href="https://wa.me/5554999648368?text=${encodeURIComponent('Olá! Vim pela página ' + (p.h1 || p.titulo) + ' (/' + p.slug + ') e encontrei um erro')}">Avise o autor</a>.</p>
 </div></main><div id="shared-footer"></div>${barraIscaCelular(iscaId)}</body></html>`;

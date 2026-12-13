@@ -234,8 +234,10 @@ export function renderDetalhe(c, modulos = [], promo = false, estado = {}) {
 <p class="kicker">Curso online com certificado</p>
 <h1>${esc(c.titulo)}</h1>
 <p class="sub">${esc(c.subtitulo || '')}</p>
+${CURSOS[c.slug] && CURSOS[c.slug].destaque ? `<p class="sub" style="font-weight:700">${esc(CURSOS[c.slug].destaque)}</p>` : ''}
 <div class="meta"><span>${esc(c.carga_horaria)}</span><span>${qtd(r.total_modulos, 'módulo', 'módulos')}</span><span>${qtd(r.total_aulas, 'aula', 'aulas')}</span>${r.modelos ? `<span>${qtd(r.modelos, 'modelo', 'modelos')} para baixar</span>` : ''}<span>Certificado incluso</span></div>
 <div class="cta-row">${ctaTopo}</div>
+${matriculado || promo ? '' : `<p class="sub" style="font-size:14px;margin-top:12px">Pix, cartão ou boleto · acesso vitalício · certificado em PDF · ${esc(TEXTO_GARANTIA)}</p>`}
 </div></section>
 <div class="wrap">
 ${video}
