@@ -13,6 +13,7 @@ import * as asaas from './asaas.js';
 import { normalizaCodigo, aplicaDesconto, avaliaCupom, VALOR_MINIMO_COBRANCA } from './cupons.js';
 import { tratarWebhookConsultoria } from '../consultoria/routes.js';
 import { registrarConversao, estornarConversao } from '../growth/conversoes.js';
+import { registrar as registrarTelemetria } from '../telemetry.js';
 import { origemDoLead, registrarLeadDeOrigem } from '../growth/leads.js';
 import { pagamentoConfere } from '../growth/pagamento.js';
 import { aoCheckout, aoCobrancaVencida, aoConcluirAulaGratis } from '../growth/mensageria.js';
@@ -1100,6 +1101,10 @@ router.post('/ead/api/webhook/asaas', async (req, res) => {
   try {
     const { event, payment } = req.body || {};
     const ref = payment?.externalReference;
+    if (asaas.RECUSAS.has(event) && /^(ead-order|cons-pedido)-/.test(String(ref || ''))) {
+      await registrarTelemetria(sql, [{ event: 'pagamento_recusado', props: { produto: String(ref).startsWith('ead-') ? 'ead' : 'consultoria', motivo: event } }])
+        .catch(e => console.error('[telemetria] pagamento_recusado:', e.message));
+    }
     // O Asaas tem um webhook só: pagamentos de consultoria passam por aqui também.
     if (event && payment && await tratarWebhookConsultoria(event, payment)) return res.sendStatus(200);
     if (!event || !ref || !ref.startsWith('ead-order-')) return res.sendStatus(200);

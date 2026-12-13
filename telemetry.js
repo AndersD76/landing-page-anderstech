@@ -35,6 +35,9 @@ export const EVENTOS = new Set([
   'isca_concluida',
   'lead_capturado',
   'cta_produto_clicado',
+  // Gravado só pelo servidor, no webhook do Asaas (ead/asaas.js, RECUSAS), desde
+  // 12/12/2026: sem ele o funil não tinha pagamento recusado. props: produto, motivo.
+  'pagamento_recusado',
 ]);
 
 // Flag própria, independente do NODE_ENV que liga o GA4: a telemetria roda em

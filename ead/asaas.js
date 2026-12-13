@@ -151,6 +151,11 @@ const EVENTOS = {
   PAYMENT_AWAITING_CHARGEBACK_REVERSAL: 'chargeback',
 };
 
+// Cartão recusado pelo emissor ou pela análise de risco do Asaas (12/12/2026). Não
+// muda o status do pedido: ele continua "pendente", e é isso que mantém o cliente na
+// recuperação de checkout abandonado. Só é contado (telemetria pagamento_recusado).
+export const RECUSAS = new Set(['PAYMENT_CREDIT_CARD_CAPTURE_REFUSED', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS']);
+
 // Estados que devem RETIRAR o acesso ao curso (achado #77).
 const REVOGAM = new Set(['estornado', 'chargeback', 'cancelado']);
 
