@@ -2,9 +2,9 @@
 //
 // Prompt de faturamento de 12/12/2026. Medido no banco nesse dia (só agregados):
 // 30 dias com 99 page_views, 2 cliques no WhatsApp e 0 checkout; a venda pelo site
-// (EAD e /contratar) nunca faturou. O único contrato real no portal é uma implantação
-// de ISO 9001 em indústria, fechada por conversa e aguardando assinatura (o outro era
-// dado de teste, apagado em 12/12); não há fonte pública com contato dessas indústrias.
+// (EAD e /contratar) nunca faturou. A receita real vem de indústrias de ISO 9001 fechadas
+// por conversa (implantação e consultoria recorrente, contratos de 2027), mas não há fonte
+// pública com contato dessas indústrias.
 // A base que existe inteira, com gatilho de data, é a do PBQP-H: 143
 // construtoras do SiAC a até 300 km de Passo Fundo, 127 com e-mail público e 115 com
 // certificado vencendo em até 12 meses. O canal (e-mail de prospecção) foi aprovado
