@@ -228,7 +228,10 @@ app.get(/^\/[A-Za-z0-9._-]+\.(css|js|txt|ico|png|webmanifest)$/, (req, res, next
   // Arquivos soltos na raiz: whitelist explicita + os .txt de verificacao de
   // buscador, que precisam ficar acessiveis pelo nome exato que o servico exige.
   if (ARQUIVOS_PUBLICOS.has(req.path) || /^\/[a-z0-9]{32}\.txt$/.test(req.path)) {
-    return res.sendFile(join(__dirname, req.path.slice(1)), { maxAge: '7d' }, err => err && next());
+    // `root` em vez do caminho absoluto: sem ele o `send` confere "arquivo oculto"
+    // em TODO o caminho, e um checkout dentro de pasta com ponto (.claude/worktrees)
+    // respondia 404 no /robots.txt e derrubava test/seguranca.test.js (13/12/2026).
+    return res.sendFile(req.path.slice(1), { root: __dirname, maxAge: '7d' }, err => err && next());
   }
   next();
 });
