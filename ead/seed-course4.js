@@ -32,8 +32,8 @@ export async function seedCourse4(sql) {
 <div class="callout"><strong>Curiosidade:</strong> No Japão, o conceito de manter o ambiente limpo e organizado tem raízes culturais profundas. Nas escolas japonesas, os próprios alunos limpam as salas de aula. O 5S industrial apenas sistematizou algo que já era valor cultural.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Em 1948, a Toyota Motor Corporation começou a implementar o que chamava de "housekeeping industrial". Taiichi Ohno, engenheiro-chefe, costumava dizer: "Comece limpando. Quando o chão estiver limpo, os problemas aparecerão sozinhos." Essa frase simples resume a essência do 5S: organização e limpeza não são fins em si mesmos — são ferramentas para tornar problemas visíveis.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>O 5S nasceu nas fábricas japonesas como cuidado com a organização e a limpeza do local de trabalho. A ideia central é que, com o ambiente limpo e organizado, os problemas aparecem. Organização e limpeza não são fins em si mesmos, são ferramentas para tornar problemas visíveis.</p>
 </div>
 
 <h3>Os 5 sensos — origem do nome</h3>
@@ -228,8 +228,8 @@ export async function seedCourse4(sql) {
 <div class="callout"><strong>A verdade sobre o Shitsuke:</strong> Pesquisas mostram que o 5S leva em média 18 a 24 meses para se tornar hábito numa organização. Nos primeiros 6 meses, é puro esforço consciente. Se a liderança afrouxar nesse período, o programa desmorona.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Numa fábrica de componentes plásticos em Manaus (AM), o programa 5S foi implantado três vezes. As duas primeiras vezes, morreu em menos de 4 meses. Na terceira, o diretor decidiu participar pessoalmente das auditorias semanais e manter sua própria sala como referência. Dois anos depois, a empresa conquistou a ISO 9001 e credita ao 5S sustentado pelo exemplo a mudança cultural que tornou isso possível.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Em muitas fábricas, o 5S é implantado mais de uma vez e morre em poucos meses. O que costuma mudar o resultado é a direção participar das auditorias e manter a própria sala como referência. O exemplo da liderança é o que sustenta o programa.</p>
 </div>
 
 <div class="quiz-inline" data-correct="c" data-fb-ok="Correto! Os 3 primeiros sensos são de ação física e os 2 últimos de manutenção cultural." data-fb-nok="Incorreto. Seiri, Seiton e Seiso são de ação física; Seiketsu e Shitsuke sustentam a cultura.">
@@ -318,8 +318,8 @@ export async function seedCourse4(sql) {
 <div class="example"><strong>Depoimento real:</strong> "Antes do 5S, eu perdia uns 40 minutos por turno procurando ferramenta e material. Hoje perco zero. Isso me dá mais calma pra trabalhar e mais tempo pra produzir." — Operador de CNC, metalúrgica de Erechim (RS), 2022.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Carlos, supervisor de produção numa fábrica de autopeças em Sorocaba (SP), era cético com o 5S: "Achava que era modinha de consultor." Após 6 meses, ele mediu: a equipe dele economizava 3h20min por turno em tempo de busca de ferramentas e materiais. "Isso se traduz em 680 horas/ano. Com nosso custo hora, dá mais de R$ 40.000/ano economizados só no meu setor."</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Um supervisor cético com o 5S resolveu medir o tempo que a equipe gastava procurando ferramentas e materiais antes e depois da organização. A economia de tempo por turno, somada ao longo do ano, convenceu mais do que qualquer apresentação. Medir o antes e o depois transforma opinião em fato.</p>
 </div>
 
 <div class="quiz-inline" data-correct="b" data-fb-ok="Correto! O ROI da metalúrgica de Joinville foi de 5,3 vezes o investimento." data-fb-nok="Incorreto. O ROI apresentado foi de 5,3x (R$ 95k de retorno sobre R$ 18k de investimento).">
@@ -572,11 +572,11 @@ export async function seedCourse4(sql) {
 <li><strong>Começar pelo exemplo:</strong> A liderança deve limpar sua sala primeiro.</li>
 </ul>
 
-<div class="example"><strong>Caso real:</strong> Uma fábrica de móveis de Bento Gonçalves (RS) liberou 85 m² de área útil só com o Seiri. Os itens removidos incluíam: 2 máquinas desativadas há 4 anos, 120 kg de retalhos de MDF sem classificação, 3 estantes cheias de catálogos de fornecedores que não existiam mais, e 45 baldes de cola vencida. O espaço liberado foi transformado em área de embalagem, eliminando um gargalo de produção.</div>
+<div class="example"><strong>Exemplo:</strong> Numa fábrica de móveis, o Seiri liberou uma área grande só com o descarte do que não tinha uso: máquinas desativadas havia anos, retalhos sem classificação, estantes de catálogos de fornecedores que já não existiam e materiais vencidos. O espaço liberado virou área de embalagem e acabou com um gargalo da produção.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Dona Marta, encarregada da ferramentaria numa indústria de embalagens em Gravataí (RS), relembra: "No primeiro Seiri, eu quase chorei. Tinha ferramentas ali que eu guardava há 8 anos 'por garantia'. Quando medimos, 40% do armário era lixo. Hoje, com o shadow board, sei exatamente o que tenho. E aquele espaço que eu usava pra guardar tralha virou minha mesa de trabalho."</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Uma encarregada de ferramentaria guardava ferramentas havia anos por garantia. No primeiro Seiri, descobriu que boa parte do armário era item sem uso. Com o descarte e o shadow board, passou a saber exatamente o que tinha, e o espaço liberado virou área de trabalho.</p>
 </div>
 
 <div class="kpi-grid">
@@ -774,7 +774,7 @@ export async function seedCourse4(sql) {
   <figcaption>Ciclo do Seiso: limpar, inspecionar, registrar, corrigir e eliminar a fonte</figcaption>
 </div>
 
-<div class="example"><strong>Caso real:</strong> Numa indústria de alimentos de Ponta Grossa (PR), a implantação do Seiso como inspeção nas linhas de envase gerou 67 relatórios de anomalias no primeiro mês. Dentre eles: 12 vazamentos de ar comprimido, 8 mangueiras com microfissuras, 3 rolamentos com ruído anormal é 1 fio elétrico desencapado. Custo total de reparo: R$ 3.800. Custo estimado se os problemas evoluissem para quebra: mais de R$ 45.000 (incluindo parada de linha e perda de produto).</div>
+<div class="example"><strong>Exemplo:</strong> Numa indústria de alimentos, o Seiso feito como inspeção nas linhas de envase gerou muitos relatórios de anomalia já no primeiro mês: vazamentos de ar comprimido, mangueiras com microfissuras, rolamentos com ruído anormal e até um fio elétrico desencapado. Consertar tudo custou bem menos do que custariam as quebras, a parada de linha e o produto perdido.</div>
 
 <h3>Rotina de Seiso — o check de 5 minutos</h3>
 <p>A rotina de limpeza/inspeção não precisa ser longa. Um check de 5 minutos no início de cada turno é suficiente:</p>
@@ -813,8 +813,8 @@ export async function seedCourse4(sql) {
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>José Ricardo, operador de torno CNC numa metalúrgica de São Bernardo do Campo (SP): "Antes eu achava que limpar máquina era coisa de faxineiro. Depois que comecei a fazer o check de 5 minutos, em uma semana achei um vazamento de óleo hidráulico que ninguém tinha visto. O mecânico disse que se tivesse continuado, ia travar o cabeçote. Reparo: R$ 200. Se travasse: R$ 12.000. Agora eu limpo com orgulho."</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Um operador de torno que passou a fazer a verificação rápida de limpeza da máquina encontrou um vazamento de óleo que ninguém tinha visto. O reparo foi barato, e a quebra que ele evitou seria muito mais cara. Limpar é inspecionar.</p>
 </div>
 
 <div class="quiz-inline" data-correct="a" data-fb-ok="Correto! No Seiso industrial, ao limpar o operador também inspeciona buscando anomalias." data-fb-nok="Incorreto. O conceito de limpeza como inspeção significa que o operador observa anomalias enquanto limpa.">
@@ -955,8 +955,8 @@ export async function seedCourse4(sql) {
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Anderson, diretor de uma fábrica de plásticos em Joinville (SC): "Fiz questão de limpar o chão junto com os operadores no Dia D. Alguns ficaram surpresos de me ver de joelhos limpando, mas a mensagem foi clara: isso é importante pra mim também. Dois anos depois, o pessoal ainda fala daquele dia."</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>No Dia D, o diretor limpou o chão junto com os operadores. A mensagem foi clara: o 5S é importante para a direção também. Atitudes assim são lembradas pela equipe muito depois do evento.</p>
 </div>
 
 <div class="quiz-inline" data-correct="b" data-fb-ok="Correto! Fotografar o antes é essencial e deve ser feito antes de qualquer atividade." data-fb-nok="Incorreto. O registro fotográfico do estado inicial deve acontecer antes de qualquer ação, pois sem ele não há como comprovar a evolução.">
@@ -1082,8 +1082,8 @@ export async function seedCourse4(sql) {
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Fernanda, analista de qualidade de uma indústria de alimentos em Chapecó (SC): "Quando colamos a foto do estado padrão na parede de cada setor, a mudança foi imediata. Os operadores passaram a se autocorrigir. Um deles disse: 'Agora todo mundo vê se tá errado — não precisa mais de fiscal.' Custou R$ 120 para fazer as 10 fotos da fábrica toda. O retorno? Imensurável."</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Uma analista de qualidade fixou a foto do estado padrão em cada setor. Os operadores passaram a se corrigir sozinhos, porque qualquer um via o que estava fora do lugar. O custo foi baixo e a fiscalização deixou de ser necessária.</p>
 </div>
 
 <div class="quiz-inline" data-correct="a" data-fb-ok="Correto! A foto do estado padrão é a ferramenta mais simples e eficaz do Seiketsu." data-fb-nok="Incorreto. A foto do estado padrão — impressa e fixada no local — é a referência visual mais simples e de melhor custo-benefício do 4º S.">
@@ -1194,7 +1194,7 @@ export async function seedCourse4(sql) {
   </div>
 </div>
 
-<div class="example"><strong>Caso real:</strong> Uma indústria gráfica de Blumenau (SC) implantou o 5S em 2019. Em 6 meses, a nota média subiu de 35% para 78%. Então o gerente de produção foi transferido e o substituto "não acreditava em 5S". Em 4 meses, a nota caiu para 42%. A empresa só recuperou quando o diretor assumiu pessoalmente as auditorias e cobrou o novo gerente. Lição: a sustentação depende da <strong>estrutura</strong> (auditorias, metas, reconhecimento), não de uma única pessoa.</div>
+<div class="example"><strong>Exemplo:</strong> Numa indústria gráfica, a nota do 5S subiu bem nos primeiros meses. Então o gerente de produção foi transferido, o substituto não acreditava no programa e a nota despencou. A empresa só se recuperou quando o diretor assumiu as auditorias e cobrou o novo gerente. Lição: a sustentação depende da <strong>estrutura</strong> (auditorias, metas, reconhecimento), não de uma única pessoa.</div>
 
 <h3>Integração de novos funcionários</h3>
 <p>Todo novo funcionário deve passar por uma <strong>integração de 5S</strong> no primeiro dia:</p>
@@ -1362,8 +1362,8 @@ export async function seedCourse4(sql) {
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Um auditor da ANVISA visitou uma indústria de alimentos em Marília (SP) e comentou: "Não precisei pedir nenhum documento na primeira hora. O chão de fábrica me contou tudo: onde era cada área, quais produtos estavam liberados, quais estavam bloqueados, quando foi a última limpeza. A gestão visual economizou meu tempo e me deu confiança no sistema da empresa."</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Numa indústria de alimentos com boa gestão visual, um auditor externo consegue entender a fábrica antes de pedir qualquer documento: onde fica cada área, o que está liberado, o que está bloqueado e quando foi a última limpeza. A gestão visual economiza tempo e transmite confiança.</p>
 </div>
 `}, 'Layout de quadro de gestão visual (modelo A1)'),
 
@@ -1427,7 +1427,7 @@ export async function seedCourse4(sql) {
 <li><strong>Prêmio trimestral:</strong> A melhor área do trimestre recebe um prêmio coletivo (churrasco, cesta básica extra, folga). Custo: R$ 500-1.500. Retorno: incalculável em motivação.</li>
 </ul>
 
-<div class="example"><strong>Caso real:</strong> Uma metalúrgica de Piracicaba (SP) com 180 funcionários criou o "Torneio 5S". As 6 áreas de produção competem mensalmente. A vencedora ganha uma estrela no quadro. Ao final de 6 meses, a área com mais estrelas ganha um churrasco pago pela empresa. Em 2 anos de programa, a nota média subiu de 45% para 87%, e a rotatividade de pessoal caiu 18% (as pessoas passaram a ter mais orgulho do ambiente de trabalho).</div>
+<div class="example"><strong>Exemplo:</strong> Uma metalúrgica criou um torneio 5S entre as áreas de produção, com uma estrela mensal no quadro para a vencedora e uma confraternização para a área com mais estrelas no semestre. Com o tempo, a nota média subiu e as pessoas passaram a ter mais orgulho do ambiente de trabalho.</div>
 
 <h3>O papel do comitê 5S</h3>
 <p>O comitê 5S é o grupo responsável por coordenar o programa. Composição ideal:</p>
@@ -1470,8 +1470,8 @@ export async function seedCourse4(sql) {
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>O "Torneio 5S" de uma metalúrgica em Piracicaba (SP) transformou a cultura da empresa. As 6 áreas competem mensalmente e a vencedora ganha uma estrela no quadro. Em 2 anos, a nota média subiu de 45% para 87%, e a rotatividade caiu 18%. O segredo? As pessoas passaram a ter orgulho do ambiente de trabalho — e orgulho é o combustível da disciplina.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Numa metalúrgica, as áreas passaram a disputar um reconhecimento simbólico mensal pelo melhor resultado na auditoria 5S. A nota média subiu ao longo do tempo e as pessoas passaram a ter orgulho do próprio ambiente de trabalho. O orgulho é o combustível da disciplina.</p>
 </div>
 
 <div class="quiz-inline" data-correct="a" data-fb-ok="Correto! As pessoas apoiam o que ajudam a construir." data-fb-nok="Incorreto. O princípio fundamental do engajamento é envolver as pessoas nas decisões — o que fica, o que sai, onde organizar.">
@@ -1627,8 +1627,8 @@ export async function seedCourse4(sql) {
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Roberto, gerente de qualidade de uma fábrica de autopeças em Betim (MG): "No começo, os operadores tinham medo da auditoria. Mudou quando comecei a elogiar primeiro: 'Olha como esse shadow board está impecável!' Depois apontava o que melhorar. Hoje os próprios operadores me chamam para mostrar melhorias que fizeram por conta própria."</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Um gerente de qualidade percebeu que os operadores tinham medo da auditoria 5S. Passou a começar pelo que estava bom e só depois apontar o que melhorar. Com o tempo, os próprios operadores passaram a chamá-lo para mostrar melhorias que fizeram por conta própria.</p>
 </div>
 
 <div class="quiz-inline" data-correct="b" data-fb-ok="Correto! A auditoria cruzada traz olhar externo e dissemina boas práticas entre setores." data-fb-nok="Incorreto. Na auditoria cruzada, líderes de diferentes setores auditam áreas uns dos outros.">
@@ -1745,8 +1745,8 @@ export async function seedCourse4(sql) {
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Cláudia, coordenadora de qualidade em uma fábrica de cosméticos em Diadema (SP): "Quando começamos a mostrar o gráfico de evolução mês a mês na reunião geral, a competição saudável entre os setores explodiu. A área de envase, que sempre foi a pior, decidiu virar a melhor — e conseguiu em 4 meses. Tudo porque viram o número deles no quadro, menor que os outros."</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Quando o gráfico de evolução do 5S de cada setor passou a ser mostrado na reunião geral, surgiu uma competição saudável. A área que sempre ficava por último decidiu virar a melhor e conseguiu. Ver o próprio número ao lado dos outros mobiliza a equipe.</p>
 </div>
 
 <div class="quiz-inline" data-correct="c" data-fb-ok="Correto! A tendência de evolução é verificada trimestralmente." data-fb-nok="Incorreto. O indicador de tendência (nota subindo, estável ou caindo) é verificado a cada trimestre.">
@@ -1885,8 +1885,8 @@ export async function seedCourse4(sql) {
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Uma indústria de plásticos em Caxias do Sul (RS) teve queda da nota de 82% para 55% quando mudou o turno da noite sem treinar os novos operadores. O comitê 5S fez um mini Dia D de 3 horas, retomou auditorias semanais e criou um programa de integração com "padrinho de 5S". Em 2 meses, a nota voltou a 78%. Aprenderam que o 5S precisa de blindagem contra rotatividade.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Numa indústria de plásticos, a nota do 5S caiu quando o turno da noite mudou sem treinar os novos operadores. O comitê fez um mutirão curto, retomou as auditorias semanais e criou um padrinho de 5S para quem chega. O 5S precisa de proteção contra a rotatividade.</p>
 </div>
 
 <div class="quiz-inline" data-correct="a" data-fb-ok="Correto! A técnica dos 5 Por Quês permite encontrar a causa raiz de desvios de forma simples." data-fb-nok="Incorreto. Os 5 Por Quês é a técnica recomendada para ir além do sintoma e encontrar a causa raiz.">
@@ -2025,8 +2025,8 @@ export async function seedCourse4(sql) {
 <div class="example"><strong>Caso inspirador:</strong> Uma pequena metalúrgica de Novo Hamburgo (RS), com 28 funcionários, implantou o 5S em 2020 como primeiro projeto de gestão. Em 3 anos, o 5S levou a ISO 9001 (2021), que levou ao Lean (2022), que levou a IATF 16949 (2023). A empresa triplicou o faturamento, entrou na cadeia automotiva e recebeu prêmio de fornecedor destaque de um fabricante multinacional. Tudo começou com etiquetas vermelhas e um shadow board de R$ 150.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Seu Marcos, dono da metalúrgica de Novo Hamburgo: "Quando falo que triplicamos o faturamento em 3 anos, as pessoas perguntam que software caro compramos ou que máquina importamos. Eu respondo: começamos com um shadow board de R$ 150 e etiquetas vermelhas impressas na impressora do escritório. O 5S ensinou a equipe a pensar em padrão, e daí tudo veio naturalmente."</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Muita gente acha que melhoria exige software caro ou máquina importada. O 5S começa com recursos simples, como um shadow board e etiquetas vermelhas impressas no escritório. O ganho maior é a equipe aprender a pensar em padrão, e isso abre caminho para as outras melhorias.</p>
 </div>
 
 <div class="kpi-grid">
