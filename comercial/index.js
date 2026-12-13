@@ -111,8 +111,8 @@ export async function placar(sql) {
           FROM mensagens WHERE tipo = 'outbound'`,
     sql`SELECT COUNT(*) FILTER (WHERE evento = 'checkout_started')::int AS checkouts,
                COUNT(*) FILTER (WHERE evento = 'payment_succeeded')::int AS vendas,
-               COALESCE(SUM(CASE evento WHEN 'payment_succeeded' THEN valor WHEN 'payment_refunded' THEN -valor END), 0)::float AS receita
-          FROM conversoes WHERE canal = 'outbound'`,
+               COALESCE(SUM(valor) FILTER (WHERE evento = 'payment_succeeded'), 0)::float AS receita
+          FROM conversoes WHERE canal = 'outbound' AND estornada_em IS NULL`,
   ]);
   const m = mensagens[0] || {};
   const p = {

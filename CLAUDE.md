@@ -86,8 +86,6 @@ npm run seed
   faz a compra de consultoria ponta a ponta com Asaas e Resend **simulados** (`ASAAS_API_URL`
   e `RESEND_BASE_URL` apontando para servidores locais): a única chave do Asaas é a de
   produção (`$aact_prod_`) e nunca entra em teste.
-- **Estorno é conversão** (`payment_refunded`, desde 12/12/2026): fica no livro, a receita dos
-  painéis é líquida, e Meta/Google/Microsoft só recebem `EVENTOS_PLATAFORMA`.
 - **Prospecção PBQP-H** (`comercial/index.js` + `growth/mensageria.js`): oferta única
   (auditoria interna, compra no `/contratar`), 3 e-mails em 10 dias, sem tarefa manual. Só sai
   com `OUTBOUND_ATIVO=true` + `OUTBOUND_REMETENTE`; com `OUTBOUND_AUTO_LOTE=N` o app inicia N

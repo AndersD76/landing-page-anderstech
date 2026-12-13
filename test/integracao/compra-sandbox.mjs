@@ -190,11 +190,18 @@ try {
   assert.equal(v.vendas, 3);
   ok(`cartão em 3x de R$ ${cobC.value}: 1ª parcela confirmada aprova o pedido; venda gravada pelo total`);
 
-  // 10. Estorno do pedido no Pix → status estornado
+  // 10. Estorno do pedido no Pix → status estornado e a venda sai do livro (estornada_em),
+  // uma vez só: o webhook repetido não mexe em mais nada.
+  const antes = await vendas();
   asaas.cobrancas.get(cob.id).status = 'REFUNDED';
   await webhook('PAYMENT_REFUNDED', { id: cob.id, externalReference: cob.externalReference });
   assert.equal(await statusPedido(pix), 'estornado');
-  ok('estorno: pedido marcado "estornado"');
+  v = await vendas();
+  assert.equal(v.vendas, antes.vendas - 1);
+  assert.equal(Math.round((antes.receita - v.receita) * 100), Math.round(sim.preco.total * 100));
+  await webhook('PAYMENT_REFUNDED', { id: cob.id, externalReference: cob.externalReference });
+  assert.deepEqual(await vendas(), v);
+  ok(`estorno: pedido "estornado", a venda sai do livro (${antes.vendas} → ${v.vendas}) e o webhook repetido não muda nada`);
 
   assert.ok(!emails.some(e => e.to !== 'compras@construtora.test'), 'algum e-mail saiu para outro destinatário (aviso ao dono deveria estar desligado)');
   ok(`e-mails no total: ${emails.length}, todos para o cliente (aviso ao dono desligado)`);
