@@ -55,24 +55,10 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
         <label for="email">Email *</label>
         <input type="email" id="email" name="email" required autocomplete="email">
       </div>
-      <div class="row">
-        <div class="field">
-          <label for="telefone">Telefone</label>
-          <input type="tel" id="telefone" name="telefone" autocomplete="tel">
-        </div>
-        <div class="field">
-          <label for="empresa">Empresa</label>
-          <input type="text" id="empresa" name="empresa" autocomplete="organization">
-        </div>
-      </div>
       <div class="field">
         <label for="senha">Senha *</label>
         <input type="password" id="senha" name="senha" required autocomplete="new-password" minlength="6">
         <div class="hint">Mínimo 6 caracteres</div>
-      </div>
-      <div class="field">
-        <label for="senha2">Confirmar senha *</label>
-        <input type="password" id="senha2" name="senha2" required autocomplete="new-password" minlength="6">
       </div>
       <div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
       <button type="submit" class="btn-submit" id="submitBtn">Criar conta</button>
@@ -101,16 +87,25 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
       if(c&&c.titulo)document.getElementById('regSub').textContent='Curso: '+c.titulo+'. A 1ª aula abre logo depois do cadastro, no ambiente do curso.';
     }).catch(function(){});
   }
+  // Veio do "Comprar agora" (/ead/checkout/<slug> sem sessão): o cadastro é o passo antes do pagamento.
+  var compra=new URLSearchParams(qs).get('compra');
+  if(!aula&&compra&&/^[a-z0-9-]{2,80}$/.test(compra)){
+    document.getElementById('regTitulo').textContent='Crie sua conta para concluir a compra';
+    document.getElementById('regSub').textContent='Depois do cadastro você vai direto ao pagamento, no Pix, cartão ou boleto.';
+    document.getElementById('submitBtn').textContent='Criar conta e ir ao pagamento';
+    fetch(API+'/courses/'+compra).then(function(r){return r.ok?r.json():null}).then(function(c){
+      if(c&&c.titulo)document.getElementById('regSub').textContent='Curso: '+c.titulo+'. Depois do cadastro você vai direto ao pagamento, no Pix, cartão ou boleto.';
+    }).catch(function(){});
+  }
   var form=document.getElementById('regForm'),err=document.getElementById('error'),btn=document.getElementById('submitBtn');
   form.addEventListener('submit',function(e){
     e.preventDefault();
     err.style.display='none';
     if(document.querySelector('[name="website"]').value) return;
-    if(form.senha.value!==form.senha2.value){err.textContent='As senhas não coincidem.';err.style.display='block';return}
     btn.disabled=true;btn.textContent='Criando...';
     fetch(API+'/register',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({nome:form.nome.value,email:form.email.value,senha:form.senha.value,telefone:form.telefone.value,empresa:form.empresa.value})
+      body:JSON.stringify({nome:form.nome.value,email:form.email.value,senha:form.senha.value})
     }).then(function(r){return r.json().then(function(d){return{ok:r.ok,data:d}})})
     .then(function(r){
       if(r.ok){
@@ -120,7 +115,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
         window.location.href=redirect?destino(redirect):'/ead/cursos';
       } else{err.textContent=r.data.error;err.style.display='block'}
     }).catch(function(){err.textContent='Erro de conexão.';err.style.display='block'})
-    .finally(function(){btn.disabled=false;btn.textContent='Criar conta'});
+    .finally(function(){btn.disabled=false;btn.textContent=compra?'Criar conta e ir ao pagamento':'Criar conta'});
   });
 })();
 </script>

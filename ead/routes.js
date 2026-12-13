@@ -1487,7 +1487,13 @@ router.get('/ead/player/:slug', requireEadAuth, (req, res) => { if (!sendEadPage
 router.get('/ead/checkout/sucesso', requireEadAuth, (req, res) => { if (!sendEadPage('checkout-sucesso.html', req, res)) res.redirect('/ead/meus-cursos'); });
 router.get('/ead/checkout/erro', requireEadAuth, (req, res) => { if (!sendEadPage('checkout-erro.html', req, res)) res.redirect('/ead/cursos'); });
 router.get('/ead/checkout/pendente', requireEadAuth, (req, res) => { if (!sendEadPage('checkout-pendente.html', req, res)) res.redirect('/ead/meus-cursos'); });
-router.get('/ead/checkout/:slug', requireEadAuth, (req, res) => { if (!sendEadPage('checkout.html', req, res)) res.redirect('/ead/cursos'); });
+// "Comprar agora" sem sessão levava à tela de LOGIN: quem nunca comprou tinha de achar
+// "Criar conta", e o cadastro pedia 6 campos (12/12/2026). Agora vai direto ao cadastro,
+// que volta ao checkout; quem já tem conta entra pelo link do próprio cadastro.
+router.get('/ead/checkout/:slug', (req, res, next) => {
+  if (req.session?.eadUser || !/^[a-z0-9-]{2,80}$/.test(req.params.slug)) return next();
+  res.redirect(`/ead/registro?compra=${req.params.slug}&redirect=${encodeURIComponent(req.originalUrl)}`);
+}, requireEadAuth, (req, res) => { if (!sendEadPage('checkout.html', req, res)) res.redirect('/ead/cursos'); });
 router.get('/ead/certificado/:code', async (req, res) => {
   try {
     const filePath = join(__dirname, 'pages', 'certificado.html');
