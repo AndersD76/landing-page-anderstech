@@ -105,7 +105,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
     btn.disabled=true;btn.textContent='Criando...';
     fetch(API+'/register',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({nome:form.nome.value,email:form.email.value,senha:form.senha.value})
+      body:JSON.stringify({nome:form.nome.value,email:form.email.value,senha:form.senha.value,compra:compra||''})
     }).then(function(r){return r.json().then(function(d){return{ok:r.ok,data:d}})})
     .then(function(r){
       if(r.ok){

@@ -16,7 +16,7 @@ import { registrarConversao, estornarConversao } from '../growth/conversoes.js';
 import { registrar as registrarTelemetria } from '../telemetry.js';
 import { origemDoLead, registrarLeadDeOrigem } from '../growth/leads.js';
 import { pagamentoConfere } from '../growth/pagamento.js';
-import { aoCheckout, aoCobrancaVencida, aoConcluirAulaGratis } from '../growth/mensageria.js';
+import { aoCheckout, aoCobrancaVencida, aoConcluirAulaGratis, aoCadastroParaCompra } from '../growth/mensageria.js';
 import { acessoAula, primeiraAula, bloquearAlemDaPrimeira, resumoDoCurso, nivelDeAcesso, destinoInterno } from './aula-gratis.js';
 import { criarToken, consumirToken, emailReset } from '../db/senha.js';
 
@@ -214,6 +214,15 @@ router.post('/ead/api/register', regRateLimit, async (req, res) => {
           html: eadBoasVindas({ nome: user.nome }),
         });
       } catch (_) {}
+    }
+
+    // Veio do "Comprar agora": lembretes se não chegar a gerar o pedido (régua, REGUA_ATIVA).
+    const compra = String(req.body.compra || '');
+    if (/^[a-z0-9-]{2,80}$/.test(compra)) {
+      try {
+        const [c] = await sql`SELECT id, slug, titulo FROM ead_courses WHERE slug = ${compra} AND ativo = TRUE`;
+        if (c) await aoCadastroParaCompra(sql, { userId: user.id, courseId: c.id, slug: c.slug, produto: 'Curso ' + c.titulo, email: user.email });
+      } catch (e) { console.error('[regua] cadastro para compra:', e.message); }
     }
 
     res.json({ ok: true, user: req.session.eadUser });

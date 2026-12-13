@@ -150,6 +150,16 @@ export const MODELOS = {
     assunto: (p) => `Ainda quer ${p.produto}?`,
     html: (t, p) => `<p>Passando só para lembrar do pedido de <b>${esc(p.produto)}</b>. Se mudou de ideia, tudo bem, este é o último lembrete.</p>${p.fatura ? btn(p.fatura, 'Concluir o pagamento') : btn(link(t, p.voltar || '/', 'regua-checkout', '24h'), 'Voltar ao pedido')}`,
   },
+  // Conta criada pelo "Comprar agora" sem chegar a gerar o pedido (12/12/2026): sem
+  // pedido não há lembrete de checkout, e o cadastro antes do pagamento criou esse vão.
+  'cadastro-compra-1h': {
+    assunto: (p) => `Falta só o pagamento: ${p.produto}`,
+    html: (t, p) => `<p>Sua conta já está criada. Para liberar todas as aulas de <b>${esc(p.produto)}</b>, falta só o pagamento, no Pix, cartão ou boleto, com garantia de 7 dias.</p>${btn(link(t, p.voltar || '/ead/cursos', 'regua-cadastro', '1h'), 'Ir para o pagamento')}<p>Prefere conhecer antes? A 1ª aula é grátis com a sua conta: <a href="${link(t, p.aula || '/ead/cursos', 'regua-cadastro', '1h-aula')}">fazer a 1ª aula</a>.</p>`,
+  },
+  'cadastro-compra-24h': {
+    assunto: (p) => `Ainda quer ${p.produto}?`,
+    html: (t, p) => `<p>Último lembrete sobre <b>${esc(p.produto)}</b>: o curso é online, no seu ritmo, com certificado, e a garantia de 7 dias devolve o valor se não gostar.</p>${btn(link(t, p.voltar || '/ead/cursos', 'regua-cadastro', '24h'), 'Concluir a compra')}`,
+  },
   'cobranca-vencida': {
     assunto: (p) => `Pagamento não identificado: ${p.produto}`,
     html: (t, p) => `<p>A cobrança de <b>${esc(p.produto)}</b> venceu sem pagamento identificado. Se já pagou, desconsidere. Se quiser outra forma de pagamento, responda este e-mail.</p>${p.fatura ? btn(p.fatura, 'Ver a cobrança') : ''}`,
@@ -224,6 +234,12 @@ async function aindaFazSentido(sql, m) {
     const r = await sql`SELECT status FROM consultoria_pedidos WHERE id = ${parseInt(m.ref_id, 10)}`;
     if (m.chave === 'indicacao-45d') return r[0]?.status === 'aprovado';
     return m.chave === 'cobranca-vencida' ? r[0]?.status === 'vencido' : r[0]?.status === 'pendente';
+  }
+  if (m.ref_tipo === REF_CADASTRO_COMPRA) {
+    // Qualquer pedido do curso encerra: aprovado já comprou; pendente tem o lembrete de checkout.
+    const [u, c] = String(m.ref_id || '').split(':').map(n => parseInt(n, 10));
+    const r = await sql`SELECT EXISTS (SELECT 1 FROM ead_orders WHERE user_id = ${u} AND course_id = ${c}) AS tem_pedido`;
+    return !r[0]?.tem_pedido;
   }
   if (m.ref_tipo === 'lead') {
     const r = await sql`SELECT status, email_optout, optin_marketing FROM leads WHERE id = ${parseInt(m.ref_id, 10)}`;
@@ -355,6 +371,17 @@ export async function aoCheckout(sql, { refTipo, refId, email, produto, fatura, 
   if (!sql || !reguaAtiva() || !email) return;
   for (const [chave, h] of [['checkout-1h', 1], ['checkout-24h', 24]]) {
     await agendar(sql, { tipo: 'regua', chave, refTipo, refId, email, params: { produto, fatura, voltar }, quando: Date.now() + h * HORA });
+  }
+}
+
+export const REF_CADASTRO_COMPRA = 'ead_cadastro';
+
+/** Conta criada pelo "Comprar agora" (registro com ?compra=<slug>): 2 lembretes, 1 h e 24 h. */
+export async function aoCadastroParaCompra(sql, { userId, courseId, slug, produto, email }) {
+  if (!sql || !reguaAtiva() || !email || !userId || !courseId) return;
+  const params = { produto, voltar: `/ead/login?redirect=${encodeURIComponent('/ead/checkout/' + slug)}`, aula: `/ead/curso/${slug}/comecar` };
+  for (const [chave, h] of [['cadastro-compra-1h', 1], ['cadastro-compra-24h', 24]]) {
+    await agendar(sql, { tipo: 'regua', chave, refTipo: REF_CADASTRO_COMPRA, refId: `${userId}:${courseId}`, email, params, quando: Date.now() + h * HORA });
   }
 }
 
