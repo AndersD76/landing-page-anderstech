@@ -75,9 +75,9 @@ test('og:url bate com o canonical da mesma página', () => {
     const can = /<link rel="canonical" href="([^"]*)"/.exec(html);
     const og = /<meta property="og:url" content="([^"]*)"/.exec(html);
     if (!can || !og) continue;
-    // O post consolidado aponta o canonical para a página de custo, de
-    // propósito — o og:url dele segue a própria URL. Única exceção conhecida.
-    if (arq.endsWith('quanto-custa-certificacao-iso-9001.html')) continue;
+    // Até 13/12/2026 o post de custo era exceção (canonical para a página de
+    // custo). O Google não aceitou e ele voltou a ser canônico de si mesmo:
+    // não há mais exceção.
     if (can[1] !== og[1]) divergentes.push(`${relative(RAIZ, arq)}: canonical=${can[1]} og:url=${og[1]}`);
   }
   assert.equal(divergentes.length, 0, divergentes.join('\n  '));

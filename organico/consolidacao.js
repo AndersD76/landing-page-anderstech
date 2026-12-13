@@ -9,17 +9,26 @@
 //
 // Para desfazer: tirar a linha daqui e publicar a página de novo pelo painel.
 
+// 13/12/2026: o destino era 'guia/quanto-custa-iso-9001-2026', que não chegou a ser
+// publicada (ficou em revisão no banco) e respondia 404: as 10 variações faziam 301
+// para uma página inexistente. Ela também passa a redirecionar. O destino é o post
+// /blog/quanto-custa-certificacao-iso-9001: página estática (nunca some do banco) e
+// a URL que o Google escolheu para "quanto custa ISO 9001" (GSC, 13/09 a 12/12/2026:
+// cerca de 150 impressões, posição 9 a 13). Dado e decisão em growth/keywords.md.
+export const DESTINO_PRECO = 'blog/quanto-custa-certificacao-iso-9001';
+
 export const CONSOLIDADAS = new Map(Object.entries({
-  'guia/iso-9001-2026-mudancas-preco': 'guia/quanto-custa-iso-9001-2026',
-  'guia/quanto-custa-iso-9001-2015-para-2026': 'guia/quanto-custa-iso-9001-2026',
-  'guia/iso-9001-2026-preco': 'guia/quanto-custa-iso-9001-2026',
-  'guia/quanto-custa-iso-9001-2026-mudancas': 'guia/quanto-custa-iso-9001-2026',
-  'guia/quanto-custa-nova-iso-9001': 'guia/quanto-custa-iso-9001-2026',
-  'guia/auditoria-de-transicao-iso-9001-preco': 'guia/quanto-custa-iso-9001-2026',
-  'guia/iso-9001-2015-para-2026-preco': 'guia/quanto-custa-iso-9001-2026',
-  'guia/nova-iso-9001-preco': 'guia/quanto-custa-iso-9001-2026',
-  'guia/transicao-iso-9001-preco': 'guia/quanto-custa-iso-9001-2026',
-  'guia/quanto-custa-auditoria-de-transicao-iso-9001': 'guia/quanto-custa-iso-9001-2026',
+  'guia/quanto-custa-iso-9001-2026': DESTINO_PRECO,
+  'guia/iso-9001-2026-mudancas-preco': DESTINO_PRECO,
+  'guia/quanto-custa-iso-9001-2015-para-2026': DESTINO_PRECO,
+  'guia/iso-9001-2026-preco': DESTINO_PRECO,
+  'guia/quanto-custa-iso-9001-2026-mudancas': DESTINO_PRECO,
+  'guia/quanto-custa-nova-iso-9001': DESTINO_PRECO,
+  'guia/auditoria-de-transicao-iso-9001-preco': DESTINO_PRECO,
+  'guia/iso-9001-2015-para-2026-preco': DESTINO_PRECO,
+  'guia/nova-iso-9001-preco': DESTINO_PRECO,
+  'guia/transicao-iso-9001-preco': DESTINO_PRECO,
+  'guia/quanto-custa-auditoria-de-transicao-iso-9001': DESTINO_PRECO,
 }));
 
 export function destinoConsolidado(slug) {
