@@ -1,6 +1,6 @@
 // Rastreio do site inteiro sobre PGlite (npm run test:integracao), 13/12/2026.
 // Sobe o servidor de verdade com os 4 cursos no banco e segue, a partir da home, do
-// sitemap e de toda página estática, TODO link interno e TODO redirecionamento.
+// sitemap e de toda página estática, cada link interno e cada redirecionamento.
 // Barra:
 //   - link interno que termina em 404 ou 5xx (direto ou depois de 301/302);
 //   - 301 que cai em outro 301 ou em 404 (a consolidação de preço caía em 404 até 13/12);
