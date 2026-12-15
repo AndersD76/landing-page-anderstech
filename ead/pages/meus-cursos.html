@@ -46,7 +46,20 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
 .free-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .btn-outline{padding:11px 20px;background:#fff;color:var(--navy);border:1px solid var(--navy);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}
 .tag-ok{font-family:var(--ff-mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;background:#dcfce7;color:#166534;padding:2px 8px;margin-left:8px;vertical-align:middle}
-@media(max-width:640px){.course-item{grid-template-columns:1fr}.free-actions{justify-content:flex-start}}
+.box{background:var(--card);padding:24px;box-shadow:0 2px 12px rgba(0,0,0,.06);margin-bottom:24px;border-left:4px solid var(--navy)}
+.box h2{font-size:19px;margin-bottom:6px}.box p{font-size:14px;color:#374151;line-height:1.6;margin-bottom:12px}
+.box .acoes{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.link-ind{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.link-ind input{flex:1 1 260px;min-width:0;padding:11px 12px;border:1px solid #cbd5e1;font-family:var(--ff-mono);font-size:13px;background:#f8fafc}
+.ind-num{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute)}.ind-num b{display:block;font-size:22px;color:var(--text)}
+.modal-bg{position:fixed;inset:0;background:rgba(11,23,48,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal-bg.on{display:flex}.modal{background:#fff;max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:24px}
+.modal h2{font-size:20px;margin-bottom:8px}.modal p{font-size:14px;color:#374151;line-height:1.6;margin-bottom:12px}
+.modal .op{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #e5e7eb;padding:10px 12px;margin-bottom:8px;flex-wrap:wrap}
+.modal .op b{font-size:14px}.modal .op span{font-family:var(--ff-mono);font-size:12px;color:var(--mute)}
+.modal .rodape{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;margin-top:16px;padding-top:14px;border-top:1px solid #e5e7eb}
+.btn-sec{padding:11px 18px;background:#fff;color:var(--navy);border:1px solid var(--navy);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.btn-red{padding:11px 18px;background:var(--red);color:#fff;border:0;font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+@media(max-width:640px){.course-item{grid-template-columns:1fr}.free-actions{justify-content:flex-start}.modal{padding:18px}.modal .rodape button{flex:1 1 100%}}
 </style>
 </head>
 <body>
@@ -69,17 +82,49 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
   <div class="courses-list" id="coursesList">
     <div class="loading">Carregando...</div>
   </div>
+  <!-- Consultoria depois do curso (15/12/2026): aparece só para quem concluiu um curso. -->
+  <div id="consultoriaBox" class="box" style="display:none">
+    <h2>Quer um consultor na sua empresa?</h2>
+    <p id="consultoriaTexto"></p>
+    <div class="acoes"><a id="consultoriaLink" href="/contratar" class="btn-continue" data-cta-produto="consultoria-pos-curso">Ver o preço da consultoria</a>
+      <a id="consultoriaWa" href="#" style="color:var(--navy);font-weight:600;font-size:14px">Prefiro conversar no WhatsApp</a></div>
+  </div>
   <!-- Aula grátis (ead/aula-gratis.js): a 1ª aula de cada curso abre com a conta de aluno. -->
   <div id="gratisBox" style="display:none;padding-bottom:40px">
     <h2 style="font-size:20px;margin-bottom:6px">Aula grátis</h2>
     <p style="color:var(--mute);font-size:14px;margin-bottom:14px">A 1ª aula de cada curso abre com a sua conta. As outras liberam com a compra.</p>
     <div class="courses-list" id="gratisList" style="padding-bottom:0"></div>
   </div>
+  <!-- Link de indicação do aluno (growth/indicacao.js): parceiro do programa /p/<código>,
+       ativo na hora. Só conta e mostra: não há recompensa definida, e a tela diz isso. -->
+  <div id="indicacaoBox" class="box" style="display:none">
+    <h2>Indique o curso a um colega</h2>
+    <p>Este link é só seu. Quem entrar por ele e comprar um curso ou pedir consultoria fica registrado como indicação sua, e os números aparecem aqui.</p>
+    <div class="link-ind"><input id="indLink" readonly aria-label="Seu link de indicação"><button class="btn-sec" id="indCopiar" type="button">Copiar link</button>
+      <a class="btn-sec" id="indWa" href="#" target="_blank" rel="noopener" style="text-decoration:none">Enviar pelo WhatsApp</a></div>
+    <div class="ind-num"><div><b id="indCliques">0</b>cliques no link</div><div><b id="indContatos">0</b>contatos</div><div><b id="indCompras">0</b>compras</div></div>
+    <p style="font-size:12px;color:var(--mute);margin:12px 0 0">Por enquanto não há recompensa em dinheiro ou desconto por indicação. Por privacidade, você vê só os números, nunca quem foi indicado.</p>
+  </div>
   <!-- Garantia de 7 dias (ead/garantia.js): o reembolso é pedido aqui, sem passar pelo Daniel. -->
   <div id="pedidosBox" style="display:none;margin-top:40px">
     <h2 style="font-size:20px;margin-bottom:6px">Meus pedidos</h2>
     <p style="color:var(--mute);font-size:14px;margin-bottom:14px">Garantia de 7 dias: dentro do prazo, o reembolso é pedido aqui e o valor volta pelo mesmo meio de pagamento.</p>
     <div id="pedidosList"></div>
+  </div>
+</div>
+
+<!-- Antes do reembolso (ead/garantia.js): troca por curso de mesmo preço ou WhatsApp.
+     O botão de confirmar o reembolso fica nesta mesma tela, a um clique (CDC). -->
+<div class="modal-bg" id="reembolsoModal" role="dialog" aria-modal="true" aria-labelledby="rmTitulo">
+  <div class="modal">
+    <h2 id="rmTitulo">Pedir reembolso</h2>
+    <p id="rmTexto">O valor volta pelo mesmo meio de pagamento e o acesso ao curso é encerrado.</p>
+    <div id="rmTroca" style="display:none">
+      <p><b>Prefere trocar por outro curso de mesmo preço?</b> A troca é na hora, sem pagar nada a mais, e a garantia continua valendo até <span id="rmAte"></span>.</p>
+      <div id="rmOpcoes"></div>
+    </div>
+    <p id="rmWaP">Dúvida sobre o conteúdo? <a id="rmWa" href="#" target="_blank" rel="noopener">Fale com a gente no WhatsApp</a> antes de decidir.</p>
+    <div class="rodape"><button class="btn-sec" type="button" data-fechar-modal>Voltar</button><button class="btn-red" type="button" data-confirmar-reembolso>Confirmar o reembolso</button></div>
   </div>
 </div>
 
@@ -108,6 +153,17 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
     if(!courses.length){
       list.innerHTML='<div class="empty" style="padding:24px"><h2>Nenhum curso comprado ainda</h2><p>Comece pela aula grátis de qualquer curso, logo abaixo.</p></div>';
       return;
+    }
+    // Consultoria para quem concluiu (curso com certificado ou com todas as aulas feitas).
+    var feito=courses.filter(function(c){return c.certificate_code||(c.total_aulas>0&&c.aulas_completas>=c.total_aulas)})[0];
+    if(feito){
+      var SERV={'iso-9001-2015-interpretacao':'iso-9001','auditor-interno-iso-9001':'auditoria-interna','gestao-processos-indicadores':'mapeamento-processos','5s-pratica-industrial':'5s'};
+      document.getElementById('consultoriaTexto').textContent='Você concluiu '+feito.titulo+'. Se a empresa quiser aplicar com alguém do lado, o preço da consultoria sai na hora no site, pelo porte e pela cidade, com atendimento presencial a até 300 km de Passo Fundo.';
+      document.getElementById('consultoriaLink').href='/contratar'+(SERV[feito.slug]?'?servico='+SERV[feito.slug]:'');
+      // Número e origem pelo telemetry-client (window.anders.waUrl): sem ele, o link some.
+      var wa=document.getElementById('consultoriaWa');
+      if(window.anders&&window.anders.waUrl)wa.href=window.anders.waUrl('Olá! Vim pela página Meus cursos (/ead/meus-cursos): concluí o curso '+feito.titulo+' e quero falar sobre consultoria');else wa.style.display='none';
+      document.getElementById('consultoriaBox').style.display='block';
     }
     list.innerHTML=courses.map(function(c){
       var pct=c.total_aulas>0?Math.round(c.aulas_completas/c.total_aulas*100):0;
@@ -157,15 +213,68 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
     }).catch(function(){});
   }
   carregarPedidos();
+  var modal=document.getElementById('reembolsoModal'),pedidoAtual=null;
+  function fecharModal(){modal.classList.remove('on');pedidoAtual=null}
+  function postJson(url,corpo){return fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corpo||{})})
+    .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})}
   document.addEventListener('click',function(e){
     var b=e.target.closest&&e.target.closest('[data-reembolso]');
-    if(!b)return;
-    if(!confirm('Pedir o reembolso deste curso? O valor volta pelo mesmo meio de pagamento e o acesso ao curso é encerrado.'))return;
-    b.disabled=true;b.textContent='Pedindo...';
-    fetch(API+'/order/'+b.getAttribute('data-reembolso')+'/reembolso',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
-      .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
-      .then(function(x){alert(x.ok?x.d.mensagem:(x.d.error||'Não foi possível pedir o reembolso.'));carregarPedidos()})
-      .catch(function(){alert('Não foi possível pedir o reembolso agora.');b.disabled=false});
+    if(b){
+      pedidoAtual=b.getAttribute('data-reembolso');
+      document.getElementById('rmTroca').style.display='none';
+      document.getElementById('rmWaP').style.display='none';
+      modal.classList.add('on');
+      // As opções carregam depois: o botão de reembolso já funciona antes delas.
+      fetch(API+'/order/'+pedidoAtual+'/troca').then(function(r){return r.json()}).then(function(d){
+        if(d.curso)document.getElementById('rmTexto').textContent='Reembolso do curso '+d.curso+': o valor volta pelo mesmo meio de pagamento e o acesso ao curso é encerrado.';
+        if(d.whatsapp){document.getElementById('rmWa').href=d.whatsapp;document.getElementById('rmWaP').style.display='block'}
+        if(d.opcoes&&d.opcoes.length){
+          document.getElementById('rmAte').textContent=new Date(d.garantia_ate).toLocaleDateString('pt-BR');
+          document.getElementById('rmOpcoes').innerHTML=d.opcoes.map(function(o){
+            return '<div class="op"><div><b>'+esc(o.titulo)+'</b><br><span>'+esc(o.carga_horaria||'')+' &middot; '+fmt(o.preco)+'</span></div>'
+              +'<button class="btn-sec" type="button" data-trocar="'+esc(o.slug)+'">Trocar por este</button></div>';
+          }).join('');
+          document.getElementById('rmTroca').style.display='block';
+        }
+      }).catch(function(){});
+      return;
+    }
+    if(e.target.closest&&e.target.closest('[data-fechar-modal]')){fecharModal();return}
+    var t=e.target.closest&&e.target.closest('[data-trocar]');
+    if(t&&pedidoAtual){
+      t.disabled=true;t.textContent='Trocando...';
+      postJson(API+'/order/'+pedidoAtual+'/troca',{curso:t.getAttribute('data-trocar')}).then(function(x){
+        alert(x.ok?x.d.mensagem:(x.d.error||'Não foi possível trocar.'));
+        if(x.ok)window.location.reload();else{t.disabled=false;t.textContent='Trocar por este'}
+      }).catch(function(){alert('Não foi possível trocar agora.');t.disabled=false});
+      return;
+    }
+    var c=e.target.closest&&e.target.closest('[data-confirmar-reembolso]');
+    if(c&&pedidoAtual){
+      c.disabled=true;c.textContent='Pedindo...';
+      postJson(API+'/order/'+pedidoAtual+'/reembolso',{}).then(function(x){
+        alert(x.ok?x.d.mensagem:(x.d.error||'Não foi possível pedir o reembolso.'));
+        c.disabled=false;c.textContent='Confirmar o reembolso';fecharModal();carregarPedidos();
+      }).catch(function(){alert('Não foi possível pedir o reembolso agora.');c.disabled=false;c.textContent='Confirmar o reembolso'});
+    }
+  });
+  modal.addEventListener('click',function(e){if(e.target===modal)fecharModal()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')fecharModal()});
+
+  // Link de indicação (growth/indicacao.js).
+  fetch(API+'/indicacao').then(function(r){return r.ok?r.json():null}).then(function(d){
+    if(!d||!d.link)return;
+    document.getElementById('indLink').value=d.link;
+    document.getElementById('indWa').href='https://wa.me/?text='+encodeURIComponent('Fiz um curso online de gestão da qualidade na Anders Tech e recomendo. A 1ª aula é grátis: '+d.link);
+    document.getElementById('indCliques').textContent=d.cliques;
+    document.getElementById('indContatos').textContent=d.contatos;
+    document.getElementById('indCompras').textContent=d.compras;
+    document.getElementById('indicacaoBox').style.display='block';
+  }).catch(function(){});
+  document.getElementById('indCopiar').addEventListener('click',function(){
+    var i=document.getElementById('indLink');i.select();
+    var ok=function(){document.getElementById('indCopiar').textContent='Copiado'};
+    if(navigator.clipboard)navigator.clipboard.writeText(i.value).then(ok,function(){document.execCommand('copy');ok()});else{document.execCommand('copy');ok()}
   });
 })();
 </script>

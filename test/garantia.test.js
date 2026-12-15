@@ -80,3 +80,28 @@ test('página do curso: aula grátis com a conta, fatos do banco e quem já comp
   assert.doesNotMatch(dentro, /id="aula-gratis"/);
   assert.doesNotMatch(dentro, /href="\/ead\/checkout\//);
 });
+
+test('oferta antes do reembolso: troca só dentro da garantia, uma vez, por curso de mesmo preço', async () => {
+  const { podeTrocar, opcoesDeTroca } = await import('../ead/garantia.js');
+  assert.equal(podeTrocar(pago(2)).ok, true);
+  assert.equal(podeTrocar(pago(8)).ok, false, 'fora dos 7 dias');
+  assert.match(podeTrocar({ ...pago(2), trocado_em: new Date().toISOString() }).motivo, /já foi trocado/);
+  assert.match(podeTrocar(pago(2), { certificado: true }).motivo, /certificado/);
+  const cursos = [
+    { id: 1, slug: 'a', titulo: 'A', preco: '197.00', ativo: true },
+    { id: 2, slug: 'b', titulo: 'B', preco: '197.00', ativo: true },
+    { id: 3, slug: 'c', titulo: 'C', preco: '297.00', ativo: true },
+    { id: 4, slug: 'd', titulo: 'D', preco: '197.00', ativo: false },
+    { id: 5, slug: 'e', titulo: 'E', preco: '197', ativo: true },
+  ];
+  assert.deepEqual(opcoesDeTroca(cursos[0], cursos, [5]).map(c => c.slug), ['b'], 'mesmo preço, ativo, que o aluno não tem');
+  assert.deepEqual(opcoesDeTroca({ id: 9, preco: 0 }, cursos), [], 'curso grátis não tem troca');
+});
+
+test('Meus cursos: reembolso continua a um clique depois da oferta, com WhatsApp e troca', () => {
+  const html = readFileSync(new URL('../ead/pages/meus-cursos.html', import.meta.url), 'utf8');
+  assert.match(html, /id="reembolsoModal"/);
+  assert.match(html, /data-confirmar-reembolso/, 'botão de confirmar o reembolso na mesma tela da oferta');
+  assert.match(html, /\/troca'/);
+  assert.doesNotMatch(html, /confirm\(/, 'o confirm() nativo saiu para dar lugar à tela com as opções');
+});
