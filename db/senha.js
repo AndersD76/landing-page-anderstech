@@ -13,13 +13,36 @@ export function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-export async function criarToken(sql, escopo, userId) {
+// 13/12/2026: era `INTERVAL '${VALIDADE_MIN} minutes'` dentro do sql`...`. O driver
+// troca o ${...} por $4 e o Postgres lê '$4 minutes' como texto, não como
+// parâmetro: o INSERT falhava sempre ("bind message supplies 4 parameters") e o
+// esqueci-senha do EAD e do portal respondia "enviaremos o link" sem enviar nada.
+// make_interval recebe o número como parâmetro de verdade.
+export async function criarToken(sql, escopo, userId, minutos = VALIDADE_MIN) {
   const token = crypto.randomBytes(32).toString('hex');
   await sql`
     INSERT INTO password_resets (escopo, user_id, token_hash, expira_em)
-    VALUES (${escopo}, ${userId}, ${hashToken(token)}, NOW() + INTERVAL '${VALIDADE_MIN} minutes')
+    VALUES (${escopo}, ${userId}, ${hashToken(token)}, NOW() + make_interval(mins => ${minutos}::int))
   `;
   return token;
+}
+
+// ── Link de acesso por e-mail (13/12/2026) ───────────────────────────────────
+// Entrar sem senha: o aluno pede o link e o e-mail traz um token de uso único que
+// vale 30 minutos; só o hash fica no banco. Mesma tabela e mesma regra do reset,
+// com escopo próprio: token de entrada nunca troca senha, e vice-versa. O UPDATE
+// ... RETURNING confere a validade e marca o uso na mesma instrução, então dois
+// cliques no mesmo link não abrem duas sessões.
+export const ESCOPO_LINK_EAD = 'ead-link';
+
+export async function consumirTokenAcesso(sql, escopo, token) {
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return null;
+  const linhas = await sql`
+    UPDATE password_resets SET usado_em = NOW()
+     WHERE escopo = ${escopo} AND token_hash = ${hashToken(token)}
+       AND usado_em IS NULL AND expira_em > NOW()
+    RETURNING user_id`;
+  return linhas.length ? linhas[0].user_id : null;
 }
 
 export async function consumirToken(sql, escopo, token, novaSenha, tabela) {
@@ -37,7 +60,8 @@ export async function consumirToken(sql, escopo, token, novaSenha, tabela) {
   const hash = await bcrypt.hash(novaSenha, 10);
   const upd = tabela === 'portal_users'
     ? sql`UPDATE portal_users SET senha_hash = ${hash} WHERE id = ${linhas[0].user_id}`
-    : sql`UPDATE ead_users SET senha_hash = ${hash} WHERE id = ${linhas[0].user_id}`;
+    // senha_definida (027): a conta criada só com nome e e-mail passa a ter senha própria.
+    : sql`UPDATE ead_users SET senha_hash = ${hash}, senha_definida = TRUE WHERE id = ${linhas[0].user_id}`;
 
   await sql.transaction([
     upd,

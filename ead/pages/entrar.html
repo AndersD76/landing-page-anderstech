@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entrar pelo link — Cursos Anders Tech</title>
+<link rel="icon" href="/assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--navy:#0b1730;--red:#c5383c;--bg:#f4f5f7;--card:#fff;--text:#1a1a2e;--mute:#6b7280;--ff-display:'Space Grotesk',sans-serif;--ff-mono:'JetBrains Mono',monospace}
+body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column}
+.ead-header{background:var(--navy);padding:16px 24px;display:flex;align-items:center;gap:16px}
+.ead-header a{color:#fff;text-decoration:none;font-weight:600;font-size:18px;display:flex;align-items:center;gap:10px}
+.ead-header img{height:56px}
+.ead-header .tag{font-family:var(--ff-mono);font-size:11px;color:rgba(255,255,255,.5);letter-spacing:.08em;text-transform:uppercase}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 20px}
+.auth-card{background:var(--card);padding:40px;max-width:460px;width:100%;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+.auth-card h1{font-size:24px;margin-bottom:8px}
+.auth-card p.sub{color:var(--mute);font-size:14px;margin-bottom:28px}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text)}
+.field input{width:100%;padding:12px 14px;border:1px solid #ddd;font-family:var(--ff-display);font-size:15px;transition:border-color .2s}
+.field input:focus{outline:none;border-color:var(--red)}
+.row{display:flex;gap:12px}
+.row .field{flex:1}
+.btn-submit{width:100%;padding:14px;background:var(--red);color:#fff;border:none;font-family:var(--ff-display);font-size:15px;font-weight:600;cursor:pointer;transition:background .2s;margin-top:8px}
+.btn-submit:hover{background:#a52e32}
+.btn-submit:disabled{opacity:.6;cursor:not-allowed}
+.links{text-align:center;margin-top:20px;font-size:14px;color:var(--mute)}
+.links a{color:var(--red);text-decoration:none;font-weight:500}
+.error{background:#fef2f2;color:#dc2626;padding:10px 14px;font-size:13px;margin-bottom:16px;display:none}
+.hint{font-size:11px;color:var(--mute);margin-top:4px}
+@media(max-width:500px){.row{flex-direction:column;gap:0}}
+</style>
+</head>
+<body>
+<header class="ead-header">
+  <a href="/"><img width="192" height="90" alt="Anders Tech" src="/assets/logo-horizontal-white-1x.png" srcset="/assets/logo-horizontal-white-1x.png 1x, /assets/logo-horizontal-white-2x.png 2x"></a>
+  <span class="tag">Cursos EAD</span>
+</header>
+
+<main>
+  <div class="auth-card">
+    <h1>Entrar nos cursos</h1>
+    <p class="sub" id="sub">Clique no botão para entrar com o link que chegou no seu e-mail.</p>
+    <div class="error" id="error"></div>
+    <button type="button" class="btn-submit" id="entrarBtn">Entrar</button>
+    <div class="links">
+      Link vencido? <a href="/ead/login">Pedir um novo</a>
+    </div>
+  </div>
+</main>
+
+<script>
+(function(){
+  // O token só é gasto no clique (POST): prévia de link e antivírus fazem GET.
+  var qs=new URLSearchParams(window.location.search);
+  var token=qs.get('token')||'', redirect=qs.get('redirect')||'';
+  var btn=document.getElementById('entrarBtn'),err=document.getElementById('error');
+  if(!/^[a-f0-9]{64}$/.test(token)){
+    btn.style.display='none';
+    err.textContent='Este link está incompleto. Peça um novo na tela de entrada.';err.style.display='block';
+    return;
+  }
+  // Tira o token da barra de endereço (histórico e captura de tela).
+  try{history.replaceState(null,'',location.pathname)}catch(e){}
+  btn.addEventListener('click',function(){
+    btn.disabled=true;btn.textContent='Entrando...';err.style.display='none';
+    fetch('/ead/api/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,redirect:redirect})})
+      .then(function(r){return r.json().then(function(d){return{ok:r.ok,data:d}})})
+      .then(function(r){
+        if(r.ok){window.location.href=r.data.redirect||'/ead/meus-cursos';return}
+        err.textContent=r.data.error||'Não foi possível entrar.';err.style.display='block';btn.style.display='none';
+      }).catch(function(){err.textContent='Erro de conexão. Tente de novo.';err.style.display='block';btn.disabled=false;btn.textContent='Entrar'});
+  });
+})();
+</script>
+</body>
+</html>

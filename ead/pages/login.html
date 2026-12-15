@@ -30,6 +30,9 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
 .links a{color:var(--red);text-decoration:none;font-weight:500}
 .links a:hover{text-decoration:underline}
 .error{background:#fef2f2;color:#dc2626;padding:10px 14px;font-size:13px;margin-bottom:16px;display:none}
+.aviso{background:#ecfdf5;color:#065f46;padding:12px 14px;font-size:14px;margin-top:16px;display:none;line-height:1.5}
+.btn-link{width:100%;padding:13px;background:#fff;color:var(--navy);border:1px solid var(--navy);font-family:var(--ff-display);font-size:14px;font-weight:600;cursor:pointer;margin-top:10px}
+.btn-link:disabled{opacity:.6;cursor:not-allowed}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 24px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:100}
 .toast.show{opacity:1}
 </style>
@@ -52,10 +55,12 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
       </div>
       <div class="field">
         <label for="senha">Senha</label>
-        <input type="password" id="senha" name="senha" required autocomplete="current-password" minlength="6">
+        <input type="password" id="senha" name="senha" autocomplete="current-password" minlength="6">
       </div>
-      <button type="submit" class="btn-submit" id="submitBtn">Entrar</button>
+      <button type="submit" class="btn-submit" id="submitBtn">Entrar com senha</button>
+      <button type="button" class="btn-link" id="linkBtn">Entrar sem senha: receber link no e-mail</button>
     </form>
+    <div class="aviso" id="aviso" role="status"></div>
     <div class="links">
       Não tem conta? <a href="/ead/registro">Criar conta</a>
       <br><br>
@@ -74,9 +79,23 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
   var qs=window.location.search;
   if(qs){document.querySelectorAll('a[href="/ead/registro"]').forEach(function(a){a.href+=qs})}
   var form=document.getElementById('loginForm'),err=document.getElementById('error'),btn=document.getElementById('submitBtn');
+  // Link de acesso (13/12/2026): a conta criada só com nome e e-mail não tem senha.
+  var linkBtn=document.getElementById('linkBtn'),aviso=document.getElementById('aviso');
+  function rd(){var v=new URLSearchParams(window.location.search).get('redirect');return /^\/(?![\/\\])\S*$/.test(v||'')?v:'/ead/meus-cursos'}
+  linkBtn.addEventListener('click',function(){
+    err.style.display='none';
+    if(!form.email.value||!form.email.checkValidity()){err.textContent='Digite o seu e-mail para receber o link.';err.style.display='block';form.email.focus();return}
+    linkBtn.disabled=true;linkBtn.textContent='Enviando...';
+    fetch(API+'/link-acesso',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:form.email.value,redirect:rd()})})
+      .then(function(r){return r.json()})
+      .then(function(d){aviso.textContent=d.message||d.error;aviso.style.display='block'})
+      .catch(function(){err.textContent='Erro de conexão.';err.style.display='block'})
+      .finally(function(){linkBtn.disabled=false;linkBtn.textContent='Reenviar o link'});
+  });
   form.addEventListener('submit',function(e){
     e.preventDefault();
     err.style.display='none';
+    if(!form.senha.value){linkBtn.click();return}
     btn.disabled=true;btn.textContent='Entrando...';
     fetch(API+'/login',{
       method:'POST',headers:{'Content-Type':'application/json'},
@@ -89,9 +108,9 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
         // Só caminho interno: "?redirect=https://outro-site" fazia daqui um redirecionamento aberto.
         var rd=new URLSearchParams(window.location.search).get('redirect');window.location.href=/^\/(?![\/\\])\S*$/.test(rd||'')?rd:'/ead/meus-cursos';
       }
-      else{err.textContent=r.data.error;err.style.display='block'}
+      else{err.textContent=r.data.error+(r.data.sugerirLink?'. Criou a conta sem senha? Use o botão do link de acesso.':'');err.style.display='block'}
     }).catch(function(){err.textContent='Erro de conexão.';err.style.display='block'})
-    .finally(function(){btn.disabled=false;btn.textContent='Entrar'});
+    .finally(function(){btn.disabled=false;btn.textContent='Entrar com senha'});
   });
 })();
 </script>

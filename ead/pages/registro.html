@@ -31,6 +31,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
 .links{text-align:center;margin-top:20px;font-size:14px;color:var(--mute)}
 .links a{color:var(--red);text-decoration:none;font-weight:500}
 .error{background:#fef2f2;color:#dc2626;padding:10px 14px;font-size:13px;margin-bottom:16px;display:none}
+.aviso{background:#ecfdf5;color:#065f46;padding:12px 14px;font-size:14px;margin-bottom:16px;display:none;line-height:1.5}
 .hint{font-size:11px;color:var(--mute);margin-top:4px}
 @media(max-width:500px){.row{flex-direction:column;gap:0}}
 </style>
@@ -46,20 +47,17 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
     <h1 id="regTitulo">Criar conta</h1>
     <p class="sub" id="regSub">Cadastre-se para acessar os cursos da Anders Tech.</p>
     <div class="error" id="error"></div>
+    <div class="aviso" id="aviso" role="status"></div>
     <form id="regForm">
       <div class="field">
-        <label for="nome">Nome completo *</label>
+        <label for="nome">Nome completo * <span style="font-weight:400;color:var(--mute)">(vai no certificado)</span></label>
         <input type="text" id="nome" name="nome" required autocomplete="name">
       </div>
       <div class="field">
         <label for="email">Email *</label>
         <input type="email" id="email" name="email" required autocomplete="email">
       </div>
-      <div class="field">
-        <label for="senha">Senha *</label>
-        <input type="password" id="senha" name="senha" required autocomplete="new-password" minlength="6">
-        <div class="hint">Mínimo 6 caracteres</div>
-      </div>
+      <div class="hint" style="margin:-6px 0 10px">Sem senha: para entrar de novo, você recebe um link de acesso no e-mail.</div>
       <div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
       <button type="submit" class="btn-submit" id="submitBtn">Criar conta</button>
       <p style="font-size:12px;color:#5b6b88;margin-top:12px">Ao criar sua conta, você concorda com o tratamento dos seus dados conforme a <a href="/politica-de-privacidade" style="color:inherit;text-decoration:underline">Política de Privacidade</a>. Você recebe por e-mail a confirmação da conta e, se concluir uma aula grátis e não comprar o curso, um e-mail sobre ele no dia seguinte. Todo e-mail desse tipo tem descadastro em 1 clique.</p>
@@ -76,6 +74,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
   var qs=window.location.search;
   if(qs){document.querySelectorAll('a[href="/ead/login"]').forEach(function(a){a.href+=qs})}
   // Só caminho interno: "?redirect=https://outro-site" fazia daqui um redirecionamento aberto.
+  // Sem destino, "Meus cursos" (checklist dos primeiros passos), não a grade de cursos.
   function destino(v){return /^\/(?![\/\\])\S*$/.test(v||'')?v:'/ead/meus-cursos'}
   // Veio pelo botão "Fazer a 1ª aula grátis" (/ead/curso/<slug>/comecar).
   var aula=new URLSearchParams(qs).get('aula');
@@ -103,16 +102,26 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
     err.style.display='none';
     if(document.querySelector('[name="website"]').value) return;
     btn.disabled=true;btn.textContent='Criando...';
+    var redirect=destino(new URLSearchParams(window.location.search).get('redirect'));
+    // atrib: origem desta visita para quem ainda não respondeu ao aviso de cookies
+    // (o servidor prefere o cookie at_attr; ead/origem.js).
+    var atrib=null;try{atrib=window.anders&&window.anders.atrib?window.anders.atrib():null}catch(x){}
     fetch(API+'/register',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({nome:form.nome.value,email:form.email.value,senha:form.senha.value,compra:compra||''})
+      body:JSON.stringify({nome:form.nome.value,email:form.email.value,compra:compra||'',aula:aula||'',redirect:redirect,atrib:atrib})
     }).then(function(r){return r.json().then(function(d){return{ok:r.ok,data:d}})})
     .then(function(r){
+      if(r.ok&&r.data.linkEnviado){
+        // E-mail que já tem conta: o link de acesso vai para a caixa da pessoa.
+        var av=document.getElementById('aviso');
+        av.textContent=r.data.message+' Abra o e-mail neste aparelho para continuar de onde parou.';
+        av.style.display='block';form.style.display='none';
+        return;
+      }
       if(r.ok){
         if(typeof gtag==="function")gtag("event","sign_up",{method:"email",event_category:"ead"});
         if(typeof plausible==="function")plausible("ead_register");
-        var redirect=new URLSearchParams(window.location.search).get('redirect');
-        window.location.href=redirect?destino(redirect):'/ead/cursos';
+        window.location.href=redirect;
       } else{err.textContent=r.data.error;err.style.display='block'}
     }).catch(function(){err.textContent='Erro de conexão.';err.style.display='block'})
     .finally(function(){btn.disabled=false;btn.textContent=compra?'Criar conta e ir ao pagamento':'Criar conta'});

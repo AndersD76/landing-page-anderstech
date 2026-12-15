@@ -8,17 +8,19 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { readFileSync, existsSync } from 'fs';
 import { injectShared } from '../inject.js';
-import { eadBoasVindas, eadMatriculaConfirmada } from '../emails.js';
+import { eadBoasVindas, eadMatriculaConfirmada, eadLinkAcesso } from '../emails.js';
 import * as asaas from './asaas.js';
 import { normalizaCodigo, aplicaDesconto, avaliaCupom, VALOR_MINIMO_COBRANCA } from './cupons.js';
 import { tratarWebhookConsultoria } from '../consultoria/routes.js';
 import { registrarConversao, estornarConversao } from '../growth/conversoes.js';
-import { registrar as registrarTelemetria } from '../telemetry.js';
-import { origemDoLead, registrarLeadDeOrigem } from '../growth/leads.js';
+import { registrar as registrarTelemetria, registrarDoServidor } from '../telemetry.js';
+import { registrarLeadDeOrigem } from '../growth/leads.js';
 import { pagamentoConfere } from '../growth/pagamento.js';
 import { aoCheckout, aoCobrancaVencida, aoConcluirAulaGratis, aoCadastroParaCompra } from '../growth/mensageria.js';
 import { acessoAula, primeiraAula, bloquearAlemDaPrimeira, resumoDoCurso, nivelDeAcesso, destinoInterno } from './aula-gratis.js';
-import { criarToken, consumirToken, emailReset } from '../db/senha.js';
+import { criarToken, consumirToken, emailReset, consumirTokenAcesso, ESCOPO_LINK_EAD } from '../db/senha.js';
+import { origemDoCadastro, origemDoPedido } from './origem.js';
+import { proximoCurso } from './proximo.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -183,27 +185,113 @@ router.get('/ead/api/courses/:slug', async (req, res) => {
 // Auth: Register & Login
 // ═══════════════════════════════════════════════════════════════════
 
+// ── Cadastro com 2 campos e link de acesso (13/12/2026) ─────────────────────
+// O cadastro pedia nome, e-mail e senha: 0 cadastros de aluno em 90 dias, com a
+// aula grátis presa à conta. Agora bastam nome (vai no certificado) e e-mail; a
+// senha é opcional e a pessoa entra de novo pelo link de acesso no e-mail (token
+// de uso único, 30 min, só o hash no banco: db/senha.js). Nada de confirmação de
+// e-mail bloqueando: a sessão nasce no cadastro e a aula abre na hora.
+// E-mail que já tem conta não recebe mais 409 ("E-mail já cadastrado", que
+// revelava quem é aluno): recebe o link de acesso, e a resposta não diz se a
+// conta existia. Não abre sessão: só quem tem a caixa de e-mail entra.
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+
+// Pedido de link: além do limite por IP, no máximo 3 links por e-mail a cada 15
+// minutos, para a rota não virar canhão de e-mail contra a caixa de alguém.
+const linkPorEmail = new Map();
+setInterval(() => { const lim = Date.now() - 15 * 60_000; for (const [k, v] of linkPorEmail) if (v.start < lim) linkPorEmail.delete(k); }, 10 * 60_000).unref();
+function linkLiberado(email) {
+  const agora = Date.now();
+  const e = linkPorEmail.get(email);
+  if (e && agora - e.start < 15 * 60_000) {
+    if (e.count >= 3) return false;
+    e.count++;
+    return true;
+  }
+  linkPorEmail.set(email, { start: agora, count: 1 });
+  return true;
+}
+
+// Limite próprio por IP (10 pedidos a cada 15 min), separado do login: pedir link
+// e entrar por ele não podem gastar as tentativas um do outro.
+const linkAttempts = new Map();
+setInterval(() => { const lim = Date.now() - 15 * 60_000; for (const [k, v] of linkAttempts) if (v.start < lim) linkAttempts.delete(k); }, 10 * 60_000).unref();
+function linkRateLimit(req, res, next) {
+  const agora = Date.now();
+  const e = linkAttempts.get(req.ip);
+  if (e && agora - e.start < 15 * 60_000) {
+    if (e.count >= 10) return res.status(429).json({ error: 'Muitos pedidos de link. Aguarde 15 minutos.' });
+    e.count++;
+  } else linkAttempts.set(req.ip, { start: agora, count: 1 });
+  next();
+}
+
+async function enviarLinkAcesso(user, destino) {
+  if (!resend || !linkLiberado(user.email)) return false;
+  const token = await criarToken(sql, ESCOPO_LINK_EAD, user.id);
+  const link = `${APP_URL}/ead/entrar?token=${token}&redirect=${encodeURIComponent(destinoInterno(destino))}`;
+  try {
+    await resend.emails.send({
+      from: 'Anders Tech Cursos <noreply@anderstech.net>',
+      to: user.email,
+      subject: 'Seu link de acesso aos Cursos Anders Tech',
+      html: eadLinkAcesso({ nome: user.nome, link }),
+    });
+    return true;
+  } catch (e) {
+    console.error('[ead] link de acesso:', e.message);
+    return false;
+  }
+}
+
+const RESPOSTA_LINK = 'Enviamos um link de acesso para o seu e-mail. Ele vale por 30 minutos.';
+
 router.post('/ead/api/register', regRateLimit, async (req, res) => {
-  const { nome, email, senha, telefone, empresa } = req.body;
-  if (!nome || !email || !senha) return res.status(400).json({ error: 'Nome, email e senha são obrigatórios' });
-  if (senha.length < 6) return res.status(400).json({ error: 'Senha deve ter pelo menos 6 caracteres' });
+  const { senha, telefone, empresa } = req.body || {};
+  const nome = String(req.body?.nome || '').trim().slice(0, 120);
+  const email = String(req.body?.email || '').toLowerCase().trim();
+  if (!nome || !email) return res.status(400).json({ error: 'Nome e e-mail são obrigatórios' });
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Confira o e-mail digitado' });
+  if (senha && String(senha).length < 6) return res.status(400).json({ error: 'Senha deve ter pelo menos 6 caracteres' });
   if (!sql) return res.status(500).json({ error: 'Banco de dados não configurado' });
+  const destino = destinoInterno(req.body?.redirect);
 
   try {
-    const existing = await sql`SELECT id FROM ead_users WHERE email = ${email.toLowerCase().trim()}`;
-    if (existing.length) return res.status(409).json({ error: 'E-mail já cadastrado' });
+    const existing = await sql`SELECT id, email, nome FROM ead_users WHERE email = ${email}`;
+    if (existing.length) {
+      await enviarLinkAcesso(existing[0], destino);
+      return res.json({ ok: true, linkEnviado: true, message: RESPOSTA_LINK });
+    }
 
-    const hash = await bcrypt.hash(senha, 10);
+    // Sem senha escolhida, senha_hash (NOT NULL) recebe um valor que ninguém conhece.
+    const hash = await bcrypt.hash(senha ? String(senha) : crypto.randomBytes(32).toString('hex'), 10);
+    const { origem, colunas: o } = origemDoCadastro(req);
     const result = await sql`
-      INSERT INTO ead_users (email, senha_hash, nome, telefone, empresa)
-      VALUES (${email.toLowerCase().trim()}, ${hash}, ${nome.trim()}, ${telefone || null}, ${empresa || null})
+      INSERT INTO ead_users (email, senha_hash, nome, telefone, empresa, senha_definida,
+                             utm_source, utm_medium, utm_campaign, referrer, landing_page, gclid,
+                             atribuicao, canal, parceiro_codigo, consent_marketing)
+      VALUES (${email}, ${hash}, ${nome}, ${telefone || null}, ${empresa || null}, ${!!senha},
+              ${o.utm_source}, ${o.utm_medium}, ${o.utm_campaign}, ${o.referrer}, ${o.landing_page}, ${o.gclid},
+              ${o.atribuicao ? JSON.stringify(o.atribuicao) : null}::jsonb, ${o.canal}, ${o.parceiro_codigo}, ${o.consent_marketing})
+      ON CONFLICT (email) DO NOTHING
       RETURNING id, email, nome
     `;
+    // Dois envios do mesmo formulário ao mesmo tempo: o segundo cai aqui e vira link.
+    if (!result.length) return res.json({ ok: true, linkEnviado: true, message: RESPOSTA_LINK });
 
     const user = result[0];
     // #37: sem regenerate, o id de sessao anterior ao login seguia valido.
     await new Promise((ok, no) => req.session.regenerate(e => (e ? no(e) : ok())));
     req.session.eadUser = { id: user.id, email: user.email, nome: user.nome };
+
+    const aula = String(req.body?.aula || '');
+    const compra = String(req.body?.compra || '');
+    await registrarDoServidor(sql, 'signup', {
+      canal: origem.canal, utm_source: o.utm_source, landing: o.landing_page,
+      modo: /^[a-z0-9-]{2,80}$/.test(compra) ? 'compra' : /^[a-z0-9-]{2,80}$/.test(aula) ? 'aula-gratis' : 'direto',
+      curso: /^[a-z0-9-]{2,80}$/.test(aula) ? aula : /^[a-z0-9-]{2,80}$/.test(compra) ? compra : undefined,
+      com_senha: !!senha,
+    }, { email: user.email });
 
     if (resend) {
       try {
@@ -211,13 +299,12 @@ router.post('/ead/api/register', regRateLimit, async (req, res) => {
           from: 'Anders Tech Cursos <noreply@anderstech.net>',
           to: user.email,
           subject: `${user.nome.split(' ')[0]}, bem-vindo aos Cursos Anders Tech`,
-          html: eadBoasVindas({ nome: user.nome }),
+          html: eadBoasVindas({ nome: user.nome, aula: /^[a-z0-9-]{2,80}$/.test(aula) ? aula : null, semSenha: !senha }),
         });
       } catch (_) {}
     }
 
     // Veio do "Comprar agora": lembretes se não chegar a gerar o pedido (régua, REGUA_ATIVA).
-    const compra = String(req.body.compra || '');
     if (/^[a-z0-9-]{2,80}$/.test(compra)) {
       try {
         const [c] = await sql`SELECT id, slug, titulo FROM ead_courses WHERE slug = ${compra} AND ativo = TRUE`;
@@ -225,7 +312,7 @@ router.post('/ead/api/register', regRateLimit, async (req, res) => {
       } catch (e) { console.error('[regua] cadastro para compra:', e.message); }
     }
 
-    res.json({ ok: true, user: req.session.eadUser });
+    res.json({ ok: true, user: req.session.eadUser, redirect: destino });
   } catch (err) {
     console.error('EAD register error:', err);
     res.status(500).json({ error: 'Erro ao criar conta' });
@@ -239,12 +326,12 @@ router.post('/ead/api/login', loginRateLimit, async (req, res) => {
 
   try {
     const users = await sql`SELECT id, email, senha_hash, nome, ativo FROM ead_users WHERE email = ${email.toLowerCase().trim()}`;
-    if (!users.length) return res.status(401).json({ error: 'Email ou senha incorretos' });
+    if (!users.length) return res.status(401).json({ error: 'Email ou senha incorretos', sugerirLink: true });
     const user = users[0];
     if (!user.ativo) return res.status(403).json({ error: 'Conta desativada.' });
 
     const valid = await bcrypt.compare(senha, user.senha_hash);
-    if (!valid) return res.status(401).json({ error: 'Email ou senha incorretos' });
+    if (!valid) return res.status(401).json({ error: 'Email ou senha incorretos', sugerirLink: true });
 
     await new Promise((ok, no) => req.session.regenerate(e => (e ? no(e) : ok())));
     req.session.eadUser = { id: user.id, email: user.email, nome: user.nome };
@@ -255,6 +342,41 @@ router.post('/ead/api/login', loginRateLimit, async (req, res) => {
   }
 });
 
+// Pedido do link de acesso: resposta idêntica com ou sem conta (sem oráculo de
+// e-mail cadastrado), como o esqueci-senha.
+router.post('/ead/api/link-acesso', linkRateLimit, async (req, res) => {
+  const generico = { ok: true, message: 'Se houver uma conta com este e-mail, o link de acesso chega em instantes. Ele vale por 30 minutos.' };
+  try {
+    const email = String(req.body?.email || '').toLowerCase().trim();
+    if (!sql || !EMAIL_RE.test(email)) return res.json(generico);
+    const users = await sql`SELECT id, email, nome FROM ead_users WHERE email = ${email} AND ativo = TRUE`;
+    if (users.length) await enviarLinkAcesso(users[0], req.body?.redirect);
+    res.json(generico);
+  } catch (err) {
+    console.error('EAD link-acesso error:', err.message);
+    res.json(generico);
+  }
+});
+
+// Entrada pelo link: o GET só mostra a página com o botão; quem consome o token é
+// o POST. Leitor de e-mail que abre links sozinho (antivírus, prévia) faz GET e
+// gastaria o link de uso único antes da pessoa clicar.
+router.post('/ead/api/entrar', loginRateLimit, async (req, res) => {
+  if (!sql) return res.status(503).json({ error: 'Serviço temporariamente indisponível' });
+  try {
+    const userId = await consumirTokenAcesso(sql, ESCOPO_LINK_EAD, req.body?.token);
+    if (!userId) return res.status(400).json({ error: 'Este link expirou ou já foi usado. Peça um novo na tela de entrada.' });
+    const [user] = await sql`SELECT id, email, nome, ativo FROM ead_users WHERE id = ${userId}`;
+    if (!user || !user.ativo) return res.status(403).json({ error: 'Conta desativada.' });
+    await new Promise((ok, no) => req.session.regenerate(e => (e ? no(e) : ok())));
+    req.session.eadUser = { id: user.id, email: user.email, nome: user.nome };
+    res.json({ ok: true, redirect: destinoInterno(req.body?.redirect) });
+  } catch (err) {
+    console.error('EAD entrar error:', err.message);
+    res.status(500).json({ error: 'Erro ao entrar. Tente de novo.' });
+  }
+});
+
 router.post('/ead/api/logout', (req, res) => {
   // #45: antes so apagava a propriedade; o id de sessao seguia valido 24h.
   req.session.destroy(() => res.json({ ok: true }));
@@ -262,6 +384,52 @@ router.post('/ead/api/logout', (req, res) => {
 
 router.get('/ead/api/me', requireEadAuth, (req, res) => {
   res.json(req.session.eadUser);
+});
+
+// Senha opcional (13/12/2026): quem criou a conta só com nome e e-mail pode criar
+// uma senha em "Meus cursos" e deixar de depender do link de acesso.
+router.post('/ead/api/minha-senha', requireEadAuth, loginRateLimit, async (req, res) => {
+  const senha = String(req.body?.senha || '');
+  if (senha.length < 8) return res.status(400).json({ error: 'A senha precisa de pelo menos 8 caracteres' });
+  if (!sql) return res.status(503).json({ error: 'Serviço temporariamente indisponível' });
+  try {
+    const hash = await bcrypt.hash(senha, 10);
+    await sql`UPDATE ead_users SET senha_hash = ${hash}, senha_definida = TRUE WHERE id = ${req.session.eadUser.id}`;
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('EAD minha-senha error:', err.message);
+    res.status(500).json({ error: 'Não foi possível salvar a senha' });
+  }
+});
+
+// Primeiros passos de "Meus cursos" (13/12/2026): conta criada → 1ª aula →
+// avaliação → certificado, marcados só pelo que está no banco. O próximo curso
+// sai do último certificado (ead/proximo.js).
+router.get('/ead/api/onboarding', requireEadAuth, async (req, res) => {
+  if (!sql) return res.status(503).json({ error: 'Serviço temporariamente indisponível' });
+  try {
+    const u = req.session.eadUser.id;
+    const [p] = await sql`
+      SELECT
+        (SELECT senha_definida FROM ead_users WHERE id = ${u}) AS senha_definida,
+        EXISTS (SELECT 1 FROM ead_progress WHERE user_id = ${u} AND completed) AS aula1,
+        EXISTS (SELECT 1 FROM ead_quiz_attempts WHERE user_id = ${u}) AS quiz,
+        EXISTS (SELECT 1 FROM ead_enrollments WHERE user_id = ${u} AND revogada_em IS NULL) AS matriculado,
+        (SELECT c.slug FROM ead_certificates cert JOIN ead_courses c ON c.id = cert.course_id
+          WHERE cert.user_id = ${u} ORDER BY cert.created_at DESC LIMIT 1) AS ultimo_certificado`;
+    res.json({
+      conta: true,
+      aula1: !!p.aula1,
+      quiz: !!p.quiz,
+      certificado: !!p.ultimo_certificado,
+      matriculado: !!p.matriculado,
+      senha_definida: p.senha_definida !== false,
+      proximo: p.ultimo_certificado ? await proximoCurso(sql, u, p.ultimo_certificado) : null,
+    });
+  } catch (err) {
+    console.error('EAD onboarding error:', err.message);
+    res.status(500).json({ error: 'Erro ao carregar' });
+  }
 });
 
 // ═══════════════════════════════════════════════════════════════════
@@ -414,6 +582,8 @@ router.post('/ead/api/lesson/:lessonId/complete', requireEadAuth, async (req, re
     if (!acesso.existe) return res.status(404).json({ error: 'Aula não encontrada' });
     if (!acesso.nivel) return res.status(403).json({ error: 'Você não está matriculado neste curso' });
 
+    // activation (telemetria): a 1ª aula concluída pelo aluno, em qualquer curso.
+    const [antes] = await sql`SELECT EXISTS (SELECT 1 FROM ead_progress WHERE user_id = ${userId} AND completed_at IS NOT NULL) AS ja`;
     await sql`
       INSERT INTO ead_progress (user_id, lesson_id, completed, completed_at)
       VALUES (${userId}, ${lessonId}, true, NOW())
@@ -423,6 +593,9 @@ router.post('/ead/api/lesson/:lessonId/complete', requireEadAuth, async (req, re
     // aluno), e reconcluir a mesma aula empurrava essa data para frente.
     // Concluiu a aula grátis sem ter comprado: e-mail com o curso completo em 24 h
     // (growth/mensageria.js). Um por pessoa e curso; a compra antes disso cancela.
+    if (!antes.ja) {
+      await registrarDoServidor(sql, 'activation', { curso: acesso.slug, modo: acesso.nivel }, { email: req.session.eadUser.email });
+    }
     if (acesso.nivel === 'aula-gratis') {
       await aoConcluirAulaGratis(sql, { userId, courseId: acesso.courseId, email: req.session.eadUser.email })
         .catch(e => console.error('[aula-gratis] agendar e-mail:', e.message));
@@ -431,6 +604,32 @@ router.post('/ead/api/lesson/:lessonId/complete', requireEadAuth, async (req, re
   } catch (err) {
     console.error('EAD complete error:', err);
     res.status(500).json({ error: 'Erro ao salvar progresso' });
+  }
+});
+
+// paywall_view: a oferta do curso completo apareceu no player (fim da aula grátis,
+// aula bloqueada ou curso sem aula livre). Quem está logado no EAD fica fora da
+// telemetria do navegador (regra 7), então o player avisa o servidor, que grava
+// uma vez por sessão e curso, e só para quem ainda não comprou.
+const MOMENTOS_OFERTA = new Set(['fim-aula', 'aula-bloqueada', 'sem-aula-livre']);
+router.post('/ead/api/player/:courseSlug/oferta-vista', requireEadAuth, async (req, res) => {
+  if (!sql || !/^[a-z0-9-]{2,80}$/.test(req.params.courseSlug)) return res.status(204).end();
+  try {
+    const slug = req.params.courseSlug;
+    const vistas = req.session.ofertasVistas || {};
+    if (vistas[slug]) return res.status(204).end();
+    const [c] = await sql`
+      SELECT c.id, c.preco,
+        EXISTS (SELECT 1 FROM ead_enrollments e WHERE e.user_id = ${req.session.eadUser.id} AND e.course_id = c.id AND e.revogada_em IS NULL) AS matriculado
+        FROM ead_courses c WHERE c.slug = ${slug} AND c.ativo = TRUE`;
+    if (!c || c.matriculado) return res.status(204).end();
+    req.session.ofertasVistas = { ...vistas, [slug]: 1 };
+    const momento = MOMENTOS_OFERTA.has(req.body?.momento) ? req.body.momento : 'fim-aula';
+    await registrarDoServidor(sql, 'paywall_view', { curso: slug, momento, preco: Number(c.preco) }, { email: req.session.eadUser.email });
+    res.status(204).end();
+  } catch (err) {
+    console.error('EAD oferta-vista error:', err.message);
+    res.status(204).end();
   }
 });
 
@@ -534,7 +733,9 @@ router.post('/ead/api/quiz/:courseSlug/submit', requireEadAuth, async (req, res)
       }
     }
 
-    res.json({ score, total: questions.length, correct, passed, results, certificateCode });
+    // Upsell (ead/proximo.js): quem passou na prova final vê o próximo curso da trilha.
+    const proximo = isFinal && passed ? await proximoCurso(sql, userId, slug) : null;
+    res.json({ score, total: questions.length, correct, passed, results, certificateCode, proximo });
   } catch (err) {
     console.error('EAD quiz submit error:', err);
     res.status(500).json({ error: 'Erro ao processar quiz' });
@@ -938,14 +1139,19 @@ router.post('/ead/api/checkout', requireEadAuth, cupomRateLimit, async (req, res
     // do cupom é reservado com a condição de limite DENTRO do UPDATE, então dois
     // alunos usando a última vaga ao mesmo tempo não passam os dois.
     if (cupom && valores.valor_final === 0) {
+      // O pedido de cupom nascia sem origem: o "de onde veio" do aluno se perdia.
+      const origemCupom = await origemDoPedido(sql, req, userId);
       const linhas = await sql`
         WITH reserva AS (
           UPDATE ead_coupons SET usos = usos + 1
           WHERE id = ${cupom.id} AND ativo AND (max_usos IS NULL OR usos < max_usos)
           RETURNING id
         ), pedido AS (
-          INSERT INTO ead_orders (user_id, course_id, valor, valor_original, metodo, status, cupom_id, paid_at)
-          SELECT ${userId}::int, ${course.id}::int, 0, ${valores.valor_original}::numeric, 'cupom', 'aprovado', id, NOW()
+          INSERT INTO ead_orders (user_id, course_id, valor, valor_original, metodo, status, cupom_id, paid_at,
+                                  atribuicao, canal, consent_marketing, parceiro_codigo)
+          SELECT ${userId}::int, ${course.id}::int, 0, ${valores.valor_original}::numeric, 'cupom', 'aprovado', id, NOW(),
+                 ${origemCupom.atribuicao ? JSON.stringify(origemCupom.atribuicao) : null}::jsonb, ${origemCupom.canal},
+                 ${!!origemCupom.consent_marketing}, ${origemCupom.parceiro_codigo}
           FROM reserva
           RETURNING id
         )
@@ -1015,7 +1221,8 @@ router.post('/ead/api/checkout', requireEadAuth, cupomRateLimit, async (req, res
       }
     }
 
-    const origem = origemDoLead(req, {});
+    // Sem cookie nem `atrib` no corpo, a origem vem do cadastro do aluno (ead/origem.js).
+    const origem = await origemDoPedido(sql, req, userId);
     const order = await sql`
       INSERT INTO ead_orders (user_id, course_id, valor, valor_original, metodo, status, cupom_id,
                               atribuicao, canal, consent_marketing, parceiro_codigo)
@@ -1025,6 +1232,7 @@ router.post('/ead/api/checkout', requireEadAuth, cupomRateLimit, async (req, res
     `;
     const orderId = order[0].id;
     await registrarConversao(sql, { evento: 'checkout_started', refTipo: 'ead_order', refId: orderId, valor: valores.valor_final, origem });
+    await registrarDoServidor(sql, 'checkout_started', { produto: 'ead', curso: course.slug, valor: Number(valores.valor_final), metodo: metodoInterno, canal: origem.canal }, { email: user.email });
     // Caixa única de leads: um lead por pessoa e curso, não um por tentativa
     // (trocar de Pix para boleto gera outro pedido, não outro lead).
     const jaLead = await sql`
@@ -1258,6 +1466,9 @@ router.post('/ead/api/order/:id/reembolso', requireEadAuth, async (req, res) => 
     if (!g.ok) return res.status(400).json({ error: g.motivo });
     if (!asaas.asaasConfigurado()) return res.status(503).json({ error: 'Reembolso indisponível agora. Tente de novo em alguns minutos.' });
     await asaas.estornarCobranca(rows[0].asaas_payment_id);
+    // cancel (telemetria): pedido de reembolso da garantia. A venda sai das contas
+    // quando o webhook marcar o estorno em `conversoes` (estornada_em).
+    await registrarDoServidor(sql, 'cancel', { produto: 'ead', valor: Number(rows[0].valor), motivo: 'garantia-7-dias' }, { email: req.session.eadUser.email });
     res.json({ ok: true, mensagem: 'Reembolso solicitado. O valor volta pelo mesmo meio de pagamento e o acesso ao curso é encerrado.' });
   } catch (err) {
     console.error('EAD reembolso error:', err.message);
@@ -1491,6 +1702,10 @@ router.get('/ead/curso/:slug', async (req, res) => {
 router.get('/ead/login', (req, res) => {
   if (req.session?.eadUser) return res.redirect(destinoInterno(req.query.redirect));
   if (!sendEadPage('login.html', req, res)) res.redirect('/');
+});
+router.get('/ead/entrar', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!sendEadPage('entrar.html', req, res)) res.redirect('/ead/login');
 });
 router.get('/ead/registro', (req, res) => {
   if (req.session?.eadUser) return res.redirect(destinoInterno(req.query.redirect));
