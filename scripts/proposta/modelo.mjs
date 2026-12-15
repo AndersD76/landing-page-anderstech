@@ -27,7 +27,7 @@ export const totalParcelado = (parc, total) => Math.round(total * (1 - (Number(p
 export const pctDoTotal = (texto, total) => String(texto).replace(/\{pct:(\d+(?:[.,]\d+)?)\}/g, (_, n) => moeda(Math.round(total * Number(n.replace(',', '.'))) / 100));
 // Seções numeradas na ordem em que aparecem: sem o sistema incluído, investimento vira 04.
 const numSecao = (d, nome) => {
-  const ordem = ['resumo', 'etapas', 'cronograma', ...(d.prismabiz ? ['prisma'] : []), 'investimento', 'contrato'];
+  const ordem = ['resumo', ...(d.processo ? ['processo'] : []), 'etapas', 'cronograma', ...(d.prismabiz ? ['prisma'] : []), 'investimento', 'contrato'];
   return String(ordem.indexOf(nome) + 1).padStart(2, '0');
 };
 
@@ -90,10 +90,25 @@ function resumo(d, c) {
 </section>`;
 }
 
+// Seção opcional (15/12/2026): passo a passo do processo do cliente, do ponto em que está até
+// o resultado, com quem faz cada passo e quando. Nasceu na proposta de credenciamento no
+// MOVER, em que boa parte do caminho depende da empresa e do MDIC, não só da consultoria.
+function processo(d) {
+  const x = d.processo;
+  if (!x) return '';
+  return `
+<section class="pg quebra">
+  ${cab(numSecao(d, 'processo'), 'Passo a passo', x.rotulo || 'Como o processo funciona', x.titulo, x.sub)}
+  <table class="tb proc"><thead><tr><th>Passo</th><th>O que acontece</th><th>Quem faz</th><th>Quando</th></tr></thead>
+    <tbody>${x.passos.map((p, i) => `<tr><td class="pn">${String(i + 1).padStart(2, '0')}</td><td><b>${esc(p.titulo)}</b><span>${esc(p.texto)}</span></td><td class="pq">${esc(p.quem)}</td><td class="pq">${esc(p.quando)}</td></tr>`).join('')}</tbody></table>
+  ${x.rodape ? `<p class="nota-rodape">${esc(x.rodape)}</p>` : ''}
+</section>`;
+}
+
 function etapas(d) {
   return `
 <section class="pg quebra">
-  ${cab('02', 'Como funciona', tx(d, 'etapasRotulo', 'Do treinamento à certificação'), tx(d, 'etapasTitulo', `${d.cronograma.length} etapas, no ritmo da produção`))}
+  ${cab(numSecao(d, 'etapas'), 'Como funciona', tx(d, 'etapasRotulo', 'Do treinamento à certificação'), tx(d, 'etapasTitulo', `${d.cronograma.length} etapas, no ritmo da produção`))}
   <div class="escuro">
     <div class="steps">${d.cronograma.map((f, i) => `
       <article class="step${i === d.cronograma.length - 1 && d.cronograma.length % 2 ? ' wide' : ''}">
@@ -115,7 +130,7 @@ function cronograma(d, c) {
     </tbody>`).join('');
   return `
 <section class="pg quebra">
-  ${cab('03', 'Cronograma', 'Atividade por atividade', 'Cronograma detalhado')}
+  ${cab(numSecao(d, 'cronograma'), 'Cronograma', 'Atividade por atividade', 'Cronograma detalhado')}
   <table class="tb crono"><thead><tr><th>Atividade</th><th class="h">Horas</th></tr></thead>${blocos}
     <tfoot><tr><td>Total</td><td class="h">${horas(c.totalHoras)}</td></tr></tfoot></table>
 </section>`;
@@ -307,7 +322,13 @@ h1,h2,h3,h4{font-family:var(--ff-display);font-weight:600;line-height:1.04;lette
 .tb th{font-family:var(--ff-mono);font-size:6.6pt;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-mute);text-align:left;padding:2.4mm 3mm;border-bottom:1px solid var(--navy);background:var(--paper)}
 .tb td{padding:2mm 3mm;border-bottom:1px solid var(--line-soft);vertical-align:top}
 .tb thead{display:table-header-group}
+/* O Chrome repete o tfoot no pé de cada página: o "Total" aparecia no meio do cronograma (15/12/2026). */
+.tb tfoot{display:table-row-group}
 .tb tr{break-inside:avoid}
+.tb.proc .pn{font-family:var(--ff-mono);font-size:8pt;font-weight:700;color:var(--red);width:11mm;padding-top:2.6mm}
+.tb.proc td b{display:block;font-family:var(--ff-display);font-weight:600;font-size:10pt;color:var(--navy);margin-bottom:.8mm}
+.tb.proc td span{display:block;font-size:8.8pt;line-height:1.5;color:var(--ink-soft)}
+.tb.proc .pq{width:31mm;font-size:8.2pt;line-height:1.45;color:var(--ink-soft);padding-top:2.8mm}
 .tb .h,.tb .n{text-align:right;white-space:nowrap}
 .tb tfoot td{font-family:var(--ff-display);font-weight:600;font-size:10.5pt;color:var(--navy);border-top:1px solid var(--navy);border-bottom:0;padding-top:3mm}
 .crono{font-size:9pt}
@@ -380,6 +401,7 @@ export function htmlProposta(d, r) {
 <style>${r.fontesCss}${CSS}</style></head><body>
 ${capa(d, c, r)}
 ${resumo(d, c)}
+${processo(d)}
 ${etapas(d)}
 ${cronograma(d, c)}
 ${prisma(d)}

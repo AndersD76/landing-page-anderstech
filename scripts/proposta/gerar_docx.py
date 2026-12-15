@@ -51,7 +51,7 @@ def pct_do_total(texto, total):
 
 def num_secao(d, nome):
     """Seções numeradas na ordem em que aparecem: sem o sistema incluído, investimento vira 04."""
-    ordem = ["resumo", "etapas", "cronograma"] + (["prisma"] if d.get("prismabiz") else []) + ["investimento", "contrato"]
+    ordem = ["resumo"] + (["processo"] if d.get("processo") else []) + ["etapas", "cronograma"] + (["prisma"] if d.get("prismabiz") else []) + ["investimento", "contrato"]
     return f"{ordem.index(nome) + 1:02d}"
 
 
@@ -447,8 +447,36 @@ def resumo(doc, d, total_h):
         par(cell, d["nota"]["texto"], 9.2, SOFT, antes=4, depois=0, entre=1.4)
 
 
+def processo(doc, d):
+    """Passo a passo do processo do cliente (opcional, igual ao modelo.mjs): quem faz e quando."""
+    x = d.get("processo")
+    if not x:
+        return
+    cabecalho_secao(doc, num_secao(d, "processo"), "Passo a passo", x.get("rotulo") or "Como o processo funciona", x["titulo"], x.get("sub"))
+    t = tabela(doc, 1 + len(x["passos"]), 4, [1.2, 9.4, 3.2, 3.2])
+    cab = t.rows[0]
+    linha(cab, cabecalho=True)
+    for cell, txt in zip(cab.cells, ("Passo", "O que acontece", "Quem faz", "Quando")):
+        sombra(cell, PAPER)
+        bordas(cell, bottom=(NAVY, 6))
+        trecho(primeiro(cell), txt, 6.6, MUTE, M, caixa_alta=True, espacado=1)
+    for i, passo in enumerate(x["passos"], 1):
+        row = t.rows[i]
+        linha(row)
+        for cell in row.cells:
+            margens(cell, 0.2, 0.2, 0.25, 0.25)
+            bordas(cell, bottom=(LINE_SOFT, 4))
+        trecho(primeiro(row.cells[0]), f"{i:02d}", 8, RED, M, negrito=True)
+        trecho(primeiro(row.cells[1]), passo["titulo"], 10, NAVY, D_SEMI)
+        par(row.cells[1], passo["texto"], 8.8, SOFT, antes=2, depois=0, entre=1.4)
+        trecho(primeiro(row.cells[2]), passo["quem"], 8.2, SOFT)
+        trecho(primeiro(row.cells[3]), passo["quando"], 8.2, SOFT)
+    if x.get("rodape"):
+        par(doc, x["rodape"], 8.4, MUTE, antes=10)
+
+
 def etapas(doc, d):
-    cabecalho_secao(doc, "02", "Como funciona", tx(d, "etapasRotulo", "Do treinamento à certificação"), tx(d, "etapasTitulo", f"{len(d['cronograma'])} etapas, no ritmo da produção"))
+    cabecalho_secao(doc, num_secao(d, "etapas"), "Como funciona", tx(d, "etapasRotulo", "Do treinamento à certificação"), tx(d, "etapasTitulo", f"{len(d['cronograma'])} etapas, no ritmo da produção"))
     painel = tabela(doc, 1, 1, [LARG], linhas_h=False)
     pc = painel.rows[0].cells[0]
     sombra(pc, NAVY95)
@@ -475,7 +503,7 @@ def etapas(doc, d):
 
 
 def cronograma(doc, d, total_h):
-    cabecalho_secao(doc, "03", "Cronograma", "Atividade por atividade", "Cronograma detalhado")
+    cabecalho_secao(doc, num_secao(d, "cronograma"), "Cronograma", "Atividade por atividade", "Cronograma detalhado")
     n = 1 + sum(1 + len(f["itens"]) for f in d["cronograma"]) + 1
     t = tabela(doc, n, 2, [14.6, 2.4])
     cab = t.rows[0]
@@ -797,6 +825,7 @@ def main():
     s2.header_distance = Cm(1.0)
     rodape(s2, d)
     resumo(doc, d, total_h)
+    processo(doc, d)
     etapas(doc, d)
     cronograma(doc, d, total_h)
     prisma(doc, d)
