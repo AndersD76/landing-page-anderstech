@@ -64,14 +64,14 @@ Regras cumpridas:
 Cada item leva cerca de 1 minuto. Nenhum é obrigatório: o site vende como está.
 
 1. **Ligar os e-mails de recuperação de pagamento** (checkout em 72 h, cartão recusado, parcela vencida).
-   1. Abra `/admin/crescimento` e leia a prévia no bloco "Sequências".
+   1. Abra `/admin/crescimento` e leia a prévia no bloco "Sequências de e-mail".
    2. Railway → serviço `landing-page-anderstech` → Variables → `EMAIL_RECUPERACAO_PAGAMENTO` = `true`.
    3. Salve.
 2. **Ligar as sequências de marketing do EAD** (boas-vindas em 7 e-mails, 2º e 3º e-mail da aula grátis, reconquista).
-   1. No mesmo bloco do painel, use "Enviar teste" para o seu e-mail.
+   1. No mesmo bloco do painel, use "Enviar a sequência de teste" para o seu e-mail.
    2. No Railway, ponha `true` em `EAD_EMAIL_ONBOARDING`, `EAD_EMAIL_AULA_GRATIS_SEQ` e/ou `EMAIL_RECONQUISTA`.
 3. **Começar o teste A/B do título da home**: no Railway, `TITULO_AB` = `true`. O placar por título aparece em `/admin/crescimento`.
-4. **Aprovar depoimento de aluno**: em `/admin/crescimento` → "Depoimentos", clique em Aprovar ou Recusar. Nada vai ao ar sem esse clique.
+4. **Aprovar depoimento de aluno**: em `/admin/crescimento` → "Depoimentos de alunos", clique em Aprovar ou Recusar. Nada vai ao ar sem esse clique.
 5. **Recompensa por indicação**: hoje a tela diz que não há recompensa. Se quiser dar desconto ou cupom, diga qual, e a tela e a regra mudam juntas.
 6. **Anúncios (opcional, custa dinheiro)**: Google Ads → Ferramentas → Importação → `growth/distribution/anuncios-google.csv`. A campanha entra pausada e só gasta se você ativar. Meta: `growth/distribution/anuncios-meta.md`.
 7. **DMARC (opcional)**: na Hostinger → DNS → TXT `_dmarc`, troque para `v=DMARC1; p=none; rua=mailto:<seu e-mail>`. Os passos seguintes estão em `growth/distribution/dns.md`.
