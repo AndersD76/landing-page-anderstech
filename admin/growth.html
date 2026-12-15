@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Growth — Anders Tech</title>
+<!-- Funil do EAD e da consultoria (growth/funil.js). A chave do admin fica na sessionStorage,
+     a mesma do /admin/crescimento; o HTML do funil vem pronto de /api/admin/growth. -->
+<style>
+:root{--navy:#0b1730;--red:#FE0000;--paper:#F4F6FA;--ink:#16233f;--ink-soft:#46577a;--ink-mute:#78716c;--line:rgba(32,56,100,.14)}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--paper);color:var(--ink);line-height:1.5}
+header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:1.05rem;font-weight:600}
+header a{color:#b9c8e4;font-size:.82rem;text-decoration:none}
+.spacer{flex:1}
+header select,header button{font:inherit;border-radius:4px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;padding:5px 10px;cursor:pointer}
+header option{color:#16233f}
+main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
+#auth{max-width:340px;margin:80px auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:26px}
+#auth input{width:100%;padding:10px;border:1px solid var(--line);border-radius:4px;margin:10px 0;font:inherit}
+#auth button{width:100%;background:var(--red);color:#fff;border:0;padding:11px;font-weight:600;border-radius:4px;cursor:pointer}
+.erro{color:#b91c1c;font-size:.85rem;margin-top:8px;display:none}
+h3{font-size:1rem;margin:22px 0 6px}
+.tab{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:8px;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #eef0f4}
+th{font-size:12px;color:var(--ink-soft);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums}.tx{color:var(--ink-mute);font-size:12px}
+table.funil td:first-child{white-space:nowrap}
+.sub{color:var(--ink-mute);font-size:13px;margin:6px 0}
+.sub a{color:var(--navy)}
+.vazio{padding:12px;border:1px dashed #cbd5e1;border-radius:8px;color:var(--ink-mute);background:#fff}
+</style>
+</head>
+<body>
+<div id="auth">
+  <h2 style="font-size:1.1rem">Growth · Anders Tech</h2>
+  <p class="sub">Chave de administração</p>
+  <input id="chave" type="password" autocomplete="current-password" aria-label="Chave de administração">
+  <button id="entrar">Entrar</button>
+  <p class="erro" id="erro">Chave inválida.</p>
+</div>
+<div id="app" style="display:none">
+  <header>
+    <h1>Growth · funil e receita</h1>
+    <a href="/admin/crescimento">Crescimento</a>
+    <span class="spacer"></span>
+    <label style="font-size:.82rem">Origem nos últimos
+      <select id="dias"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select>
+    </label>
+    <button id="sair">Sair</button>
+  </header>
+  <main id="conteudo"><p class="sub">Carregando…</p></main>
+</div>
+<script>
+(function(){
+  var chave = sessionStorage.getItem('adminKey') || '';
+  var $ = function(id){ return document.getElementById(id); };
+  var q = new URLSearchParams(location.search).get('dias');
+  if (q && /^(7|30|90)$/.test(q)) $('dias').value = q;
+  function carregar(){
+    return fetch('/api/admin/growth?dias=' + $('dias').value, { headers: { Authorization: 'Bearer ' + chave } })
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(d){
+        // HTML montado e escapado no servidor (growth/funil.js, htmlFunil).
+        $('conteudo').innerHTML = d.html;
+        $('conteudo').querySelectorAll('a[href^="/admin/growth?dias="]').forEach(function(a){
+          a.addEventListener('click', function(e){ e.preventDefault(); $('dias').value = a.getAttribute('href').split('=')[1]; carregar(); });
+        });
+      });
+  }
+  function entrar(valor){
+    chave = (valor !== undefined ? valor : $('chave').value).trim();
+    carregar().then(function(){
+      sessionStorage.setItem('adminKey', chave);
+      try { localStorage.setItem('at_interno', '1'); } catch (e) {}   // contagem de visitas ignora o navegador do dono
+      $('auth').style.display = 'none'; $('app').style.display = 'block';
+    }).catch(function(){ $('erro').style.display = 'block'; chave = ''; });
+  }
+  $('entrar').addEventListener('click', function(){ entrar(); });
+  $('chave').addEventListener('keydown', function(e){ if (e.key === 'Enter') entrar(); });
+  $('dias').addEventListener('change', carregar);
+  $('sair').addEventListener('click', function(){ sessionStorage.removeItem('adminKey'); location.reload(); });
+  if (chave) entrar(chave);
+})();
+</script>
+</body>
+</html>

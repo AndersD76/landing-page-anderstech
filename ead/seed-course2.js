@@ -74,8 +74,8 @@
 <p>A auditoria interna (1a parte) é um <strong>requisito obrigatório</strong> da ISO 9001:2015 (cláusula 9.2). A organização deve conduzir auditorias internas a intervalos planejados para verificar se o SGQ está conforme com os requisitos da própria organização e com a norma, e se está mantido e implementado eficazmente.</p>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Uma fabricante de autopeças em Sorocaba/SP precisava renovar sua certificação ISO 9001. Três meses antes da auditoria de recertificação, o novo coordenador de qualidade descobriu que as auditorias internas dos últimos dois anos tinham sido realizadas apenas no setor de produção — expedição, compras e RH nunca foram auditados. O organismo certificador considerou o programa de auditoria interna inadequado e emitiu uma não conformidade maior. A recertificação foi suspensa por 60 dias. Custo da omissão: atraso no contrato com a montadora e multa contratual de R$ 80 mil. A lição: auditoria interna não é formalidade — é requisito de negócio.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Numa fabricante de autopeças, as auditorias internas cobriam só a produção, e expedição, compras e RH nunca eram auditados. A certificadora considerou o programa insuficiente. O programa precisa cobrir todos os processos do escopo, com frequência definida pela importância e pelo histórico de cada um.</p>
 </div>
 
 <div class="example"><strong>Na prática:</strong> Uma cooperativa agrícola de grãos realiza auditorias internas semestrais. No primeiro semestre, cobre os processos de recebimento, classificação e armazenagem. No segundo, compras, logística e atendimento ao cooperado. Ao final do ano, todos os processos foram auditados.</div>
@@ -554,8 +554,8 @@
 </ul>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Ana, coordenadora de qualidade de uma indústria alimentícia em Campinas, precisava montar o programa anual. Em vez de agendar auditorias aleatoriamente, ela analisou os resultados do ano anterior: 70% das não conformidades vinham do setor de embalagem. Resultado: o novo programa previu auditorias trimestrais (4x ao ano) para embalagem e semestrais para os demais setores. Quando a auditoria de certificação chegou, o setor de embalagem tinha zero NCs abertas — o programa direcionado fez a diferença.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Uma coordenadora de qualidade montou o programa anual a partir do histórico: o setor que concentrava a maior parte das não conformidades passou a ser auditado com mais frequência que os demais. É o pensamento baseado em risco aplicado ao programa de auditoria.</p>
 </div>
 `}, 'Template de programa anual de auditoria'),
 
@@ -639,8 +639,8 @@
 <p>O escopo define <strong>onde</strong> olhar. O critério define <strong>o que</strong> procurar. Juntos, eles direcionam o trabalho do auditor e garantem foco.</p>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Carlos, gestor de qualidade de uma distribuidora farmacêutica em São Paulo, precisava definir o escopo de uma auditoria urgente após reclamação crítica de cliente. Em vez de auditar toda a empresa, delimitou: processo de separação e expedição de pedidos, filial da Zona Leste, últimos 3 meses. Critérios: ISO 9001 cláusula 8.5.4, procedimento PO-007 e requisito contratual do cliente. Em 6 horas de auditoria encontrou a raiz do problema: o checklist de conferência final não estava sendo assinado em 3 dos 5 turnos. Escopo focado = resultado em tempo recorde.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Depois de uma reclamação crítica de cliente, um gestor de qualidade delimitou a auditoria a um processo, uma unidade e um período curto, com critérios claros. O escopo enxuto permitiu achar a causa em poucas horas, em vez de espalhar o esforço pela empresa inteira.</p>
 </div>
 
 <h3>Fatores para definir prioridades</h3>
@@ -865,8 +865,8 @@
 </ul>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Patricia, gestora do programa de auditoria de uma rede logística com 4 unidades, percebeu que o programa de 2023 tinha executado apenas 75% das auditorias planejadas. Motivo: auditores sempre indisponiveis por demanda operacional. Em 2024, ela tomou duas ações: (1) formou 3 novos auditores para ter reserva; (2) inseriu no cronograma janelas de 15 dias para cada auditoria, com datas alternativas já aprovadas. Resultado: 100% de execução em 2024. Uma auditoria de certificação em dezembro não encontrou nenhum processo sem evidência de auditoria interna recente.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Numa rede logística, parte das auditorias planejadas não acontecia porque os auditores viviam ocupados com a operação. A gestora formou auditores de reserva e passou a prever datas alternativas no cronograma. O programa só vale se for executável.</p>
 </div>
 
 <div class="callout"><strong>Ciclo PDCA do programa:</strong> <strong>P</strong> = definir objetivos, cronograma, auditores. <strong>D</strong> = executar as auditorias conforme planejado. <strong>C</strong> = monitorar indicadores e analisar resultados. <strong>A</strong> = ajustar o programa para o próximo ciclo.</div>
@@ -956,8 +956,8 @@
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Uma auditora experiente recebeu os documentos do processo de manutenção 48 horas antes. Ao revisar os procedimentos, percebeu que o PO-045 (Manutenção preventiva) havia sido revisado há 4 anos e ainda citava um equipamento já desativado. Chegou à auditoria com a pergunta pronta: "Como vocês gerenciam a manutenção preventiva dos equipamentos adicionados desde 2021?" — e obteve uma não conformidade maior logo na primeira entrevista.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Ao revisar os documentos antes da auditoria, uma auditora notou que um procedimento de manutenção estava desatualizado e citava um equipamento já desativado. Chegou com a pergunta certa preparada. A análise documental prévia direciona a auditoria para onde está o risco.</p>
 </div>
 
 <div class="quiz-inline" data-correct="c" data-fb-ok="Correto! A análise documental revela o que a organização declara fazer — a base para comparar com a prática em campo." data-fb-nok="Não exatamente. O principal objetivo é entender o que a organização declara que faz, para depois comparar com a prática real.">
@@ -1084,8 +1084,8 @@
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Maria, auditora-líder experiente, recebeu o escopo de uma auditoria de compras na sexta-feira para realizar na quarta seguinte. Em vez de improvisar, elaborou o plano no final do dia e enviou ao gerente de compras ainda na sexta. Ao chegar na quarta, todos os entrevistados já sabiam seu horário, a sala estava reservada e o acesso ao ERP estava liberado. A auditoria terminou 20 minutos antes do previsto.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Uma auditora-líder elaborou e enviou o plano de auditoria assim que recebeu o escopo. No dia, os entrevistados sabiam seus horários, a sala estava reservada e o acesso aos sistemas estava liberado. Plano enviado com antecedência evita tempo perdido e reduz a resistência.</p>
 </div>
 
 <div class="comparison">
@@ -1211,8 +1211,8 @@
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Em uma auditoria de laboratório, o auditor usou uma pergunta de rastreamento: "Pegue o último resultado fora de especificação registrado. O que foi feito?" O auditado buscou o registro, mas não conseguiu localizar a ação corretiva associada. O checklist tinha o item: "8.7 — NC do produto: verificar tratamento e rastreabilidade." Aquela pergunta de rastreamento revelou uma não conformidade maior que teria passado despercebida com uma pergunta fechada.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Numa auditoria de laboratório, o auditor pediu o último resultado fora de especificação e perguntou o que foi feito. A ação corretiva não foi encontrada. Uma pergunta de rastreamento, que parte de um registro real, revela mais que um item de checklist respondido com sim ou não.</p>
 </div>
 
 <div class="quiz-inline" data-correct="a" data-fb-ok="Exato! Perguntas que exigem apenas sim/não não revelam como o processo funciona na prática." data-fb-nok="Pense bem: qual tipo de pergunta não força o auditado a explicar o processo real?">
@@ -1319,8 +1319,8 @@
 </div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Em uma indústria alimentícia, o auditor precisava verificar os registros de temperatura das câmaras frias — mais de 400 registros no semestre. Em vez de selecionar os mais recentes (viés comum), escolheu deliberadamente: 3 registros de janeiro (inverno), 3 de julho (verão — maior risco), 2 do turno noturno e 2 de um mês com manutenção registrada no equipamento. Essa estratégia revelou desvios de temperatura no turno noturno em julho que não apareceriam em uma amostra aleatória simples.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Para verificar registros de temperatura de câmaras frias, o auditor não escolheu só os mais recentes. Incluiu os meses mais quentes, o turno da noite e um período com manutenção no equipamento. A amostragem dirigida ao risco revelou desvios que a amostra por conveniência esconderia.</p>
 </div>
 
 <div class="comparison">
@@ -1421,8 +1421,8 @@
 <div class="example"><strong>Frase de abertura eficaz:</strong> "Bom dia a todos. Nosso objetivo hoje e verificar como o processo de compras está funcionando na prática, identificar o que esta indo bem e onde podemos melhorar. Não estamos aqui para encontrar culpados — estamos aqui para ajudar o processo a ficar mais robusto."</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Numa auditoria interna em uma distribuidora de alimentos, a auditora-lider Claudia chegou cedo, preparou um slide simples com o escopo e a agenda, e na abertura se apresentou pelo primeiro nome. Destacou dois pontos positivos que notou enquanto esperava: a organização do depósito e a sinalização de emergência. Em 15 minutos, o gestor de qualidade já estava sorrindo. A auditoria rendeu 3 OMs e zero NCs — com o auditado entregando voluntariamente registros que nem estavam no plano original.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Numa auditoria interna, a auditora-líder chegou cedo, apresentou escopo e agenda de forma simples e começou destacando pontos positivos que tinha observado. O clima mudou logo na abertura, e a equipe passou a colaborar em vez de se defender.</p>
 </div>
 
 <div class="quiz-inline" data-correct="c" data-fb-ok="Correto! Tom autoritario gera defensividade e faz os auditados omitir informações úteis a auditoria." data-fb-nok="Reveja o propósito da reunião de abertura. O tom define o nível de colaboração que você recebera.">
@@ -1526,8 +1526,8 @@
 <div class="example"><strong>Na cooperativa agrícola:</strong> O auditor pergunta ao operador do secador: "Me explique como você controla a temperatura de secagem do milho." O operador explica. O auditor pede: "Posso ver os registros da última semana?" Ao verificar, nota que há 2 dias sem registro. Sondagem: "O que aconteceu nesses dias?" Resposta: "Estava em manutenção." O auditor verifica a ordem de serviço de manutenção. Se não existir, há uma constatação.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Na auditoria de uma cooperativa agricola em Minas Gerais, o auditor Ricardo iniciou a entrevista com o operador do secador de grãos de forma ampla: "Me explique como você controla a secagem do milho." O operador discorreu por 10 minutos. Ricardo foi afunilando: "Você registra a temperatura a cada quanto tempo?" — "A cada hora." — "Posso ver os registros da última semana?" Ao analisar, notou dois dias sem registros. "O que aconteceu nesses dias?" — "Manutenção preventiva." — "Posso ver a ordem de serviço de manutenção?" Ela não existia. Constatação gerada. Sem a técnica de funil, Ricardo provávelmente teria saido da entrevista sem nada.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Numa cooperativa, o auditor começou a entrevista com uma pergunta ampla sobre como o operador controlava a secagem dos grãos e foi afunilando até pedir os registros. A técnica do funil deixa a pessoa falar primeiro e leva às evidências sem soar como interrogatório.</p>
 </div>
 
 <div class="quiz-inline" data-correct="b" data-fb-ok="Correto! A técnica do funil comeca com perguntas abertas (contexto) e vai afunilando até a evidência objetiva verificavel." data-fb-nok="Pense na ordem: primeiro entenda o processo, depois aprofunde, depois solicite a evidência concreta.">
@@ -1630,8 +1630,8 @@
 </ul>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Numa metalúrgica em Caxias do Sul, o auditor Sergio encontrou um operador que não sabia recitar a política da qualidade palavra por palavra. Sergio quase abriu uma NC de conscientização (cláusula 7.3). Antes de registrar, perguntou: "Você sabe qual é o foco principal da empresa em termos de qualidade?" O operador respondeu sem hesitar: "Zero defeito na entrega para o cliente — se o produto sair com problema, volta e a gente perde o contrato." Sergio verificou se havia treinamentos registrados, avisos vissiveis na área e reuniões de alinhamento. Tudo presente. Conclusão: conforme. A cláusula 7.3 exige consciência, não decoreba. Sergio evitou uma NC que seria facilmente derrubada no encerramento.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Um auditor quase abriu uma não conformidade porque o operador não sabia recitar a política da qualidade. Antes, perguntou qual era o foco da empresa em qualidade, e a resposta mostrou que o operador entendia o essencial. Conscientização é entender o que a política significa no trabalho, não decorar o texto.</p>
 </div>
 
 <div class="quiz-inline" data-correct="a" data-fb-ok="Correto! Sem um critério claro (cláusula ou procedimento), não há base para abrir NC — pode ser no máximo uma OM ou observação." data-fb-nok="Releia a seção 'Quando NÃO abrir NC'. O critério e o fundamento de qualquer constatação negativa.">
@@ -1735,8 +1735,8 @@
 <div class="example"><strong>Situação real na indústria alimentícia:</strong> O auditor aponta NC porque não encontrou registros de higienização das esteiras de quarta-feira. O gerente diz: "Na quarta paramos para manutenção preventiva, a higienização é feita após a manutenção e registrada no formulário de manutenção, não no de higienização." O auditor verifica o formulário de manutenção — realmente consta a higienização. Constatação retirada. O auditor sugere como OM que a rastreabilidade seria melhor se houvesse referência cruzada entre os dois formulários.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Numa auditoria de uma indústria de embalagens em São Paulo, o auditor-líder Paulo apresentou uma NC sobre calibração de instrumentos no encerramento. O gerente industrial ficou visivelmente irritado e afirmou que o instrumento citado havia sido calibrado na semana anterior. Paulo manteve a calma: "Se você tiver o certificado de calibração disponível agora, posso revisar a constatação imediatamente." O gerente buscou o documento — o certificado existia, mas com validade até dezembro do ano anterior. A NC foi mantida. Paulo explicou: "O problema não é vocês não calibrarem — e o controle de vencimento que falhou. O certificado precisava ser renovado em dezembro e agora e agosto." O gerente entendeu, concordou e a reunião terminou com aperto de mãos.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Na reunião de encerramento, o gerente contestou uma não conformidade sobre calibração. O auditor manteve a calma e se dispôs a revisar a constatação se a evidência fosse apresentada naquele momento. Decidir pela evidência, e não pela discussão, protege a credibilidade da auditoria.</p>
 </div>
 
 <div class="quiz-inline" data-correct="b" data-fb-ok="Correto! Se o auditado apresentar evidência concreta que refuta a constatação, o auditor deve revisar e, se necessário, alterar ou retirar a NC." data-fb-nok="Lembre-se: o auditor deve ser justo. Se surgir nova evidência, a constatação deve ser revisada — isso não é fraqueza, e integridade.">
@@ -2059,8 +2059,8 @@
 <div class="example"><strong>Situação na metalúrgica:</strong> O auditor chega na celula de usinagem CNC. Em vez de ir direto ao operador com o checklist na mão, ele se apresenta: "Oi, meu nome e Marcos, sou do time de qualidade. Você tem uns minutos? Gostaria de entender como funciona o controle de processo aqui." Essa abordagem abre portas.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Em uma metalúrgica de médio porte, o auditor Marcos notou que os operadores do turno da tarde eram visivelmente tensos com a presença da auditoria. Em vez de continuar interrogando, ele parou, pediu para acompanhar o processo por 10 minutos sem fazer perguntas — apenas observando. Os operadores relaxaram. Quando ele voltou a perguntar, as respostas foram muito mais detalhadas e honestas. Ao final, o supervisor disse: "Foi a auditoria menos estressante que já tivemos." O relatório incluiu mais evidências do que auditorias anteriores.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Numa metalúrgica, os operadores ficaram tensos com a auditoria. O auditor parou de perguntar e passou alguns minutos só observando o processo. Quando voltou às perguntas, as respostas vieram mais detalhadas e honestas. Observar antes de perguntar reduz a defesa de quem é auditado.</p>
 </div>
 
 <h3>O que NUNCA fazer</h3>
@@ -2149,11 +2149,11 @@
   <div class="qi-feedback"></div>
 </div>
 
-<div class="example"><strong>Caso real numa indústria alimentícia:</strong> O supervisor de produção ficou visivelmente irritado quando o auditor pediu para ver os registros de temperatura do pasteurizador. Disse: "Todo ano a mesma coisa, vocês só sabem cobrar papel!" O auditor respondeu calmamente: "Entendo a frustração. Os registros são importantes porque protegem o produto e a segurança do consumidor. Se houver uma forma melhor de manter esses registros que facilite o trabalho de vocês, podemos sugerir como oportunidade de melhoria." O supervisor mostrou os registros e, ao final, agradeceu pela sugestão de digitalização dos formulários.</div>
+<div class="example"><strong>Exemplo numa indústria alimentícia:</strong> O supervisor de produção ficou visivelmente irritado quando o auditor pediu para ver os registros de temperatura do pasteurizador. Disse: "Todo ano a mesma coisa, vocês só sabem cobrar papel!" O auditor respondeu calmamente: "Entendo a frustração. Os registros são importantes porque protegem o produto e a segurança do consumidor. Se houver uma forma melhor de manter esses registros que facilite o trabalho de vocês, podemos sugerir como oportunidade de melhoria." O supervisor mostrou os registros e, ao final, agradeceu pela sugestão de digitalização dos formulários.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Era terça-feira de manhã na planta de pasteurização da CoopLat quando o auditor Carlos chegou ao setor. O supervisor Jorge cruzou os braços assim que o viu entrar com a prancheta. "Todo ano a mesma coisa", murmurou. Carlos não se abalou. Pousou a prancheta na bancada e disse: "Jorge, você tem anos nesse setor. Quero entender como o processo funciona na prática — você conhece isso melhor do que ninguém." Jorge descruzou os braços. Trinta minutos depois, ele próprio apontava onde o sistema de registro poderia ser melhorado. A auditoria que parecia começar mal terminou com o supervisor defendendo a sugestão de digitalização na reunião de encerramento.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Um supervisor recebeu o auditor de braços cruzados, cansado da mesma rotina de todo ano. O auditor deixou a prancheta de lado e pediu que ele explicasse como o processo funciona na prática, reconhecendo a experiência dele. A resistência diminuiu quando o auditado se sentiu respeitado.</p>
 </div>
 
 <h3>Prevenção e a melhor estratégia</h3>
@@ -2272,8 +2272,8 @@
 <div class="callout"><strong>Aplicação prática:</strong> Não é preciso uma análise de risco formal (matriz probabilidade x impacto) para cada auditoria interna. O importante e que o auditor <strong>pense</strong> sobre o que é mais crítico e direcione seu tempo e atenção proporcionalmente. Isso já atende ao princípio.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Na MetalSul, o gestor do programa de auditoria tinha 12 processos para cobrir em um ano com apenas dois auditores internos. Em vez de dividir igualmente — um processo por mês — ele aplicou o pensamento baseado em risco. O tratamento térmico, processo especial com histórico de NCs e operação noturna, recebeu duas auditorias anuais com o auditor mais experiente. A usinagem CNC, com reclamações recentes de clientes, recebeu auditoria no primeiro trimestre com foco em controle dimensional. Os processos administrativos estáveis foram auditados uma vez, no segundo semestre. Ao final do ano, o programa havia identificado mais NCs relevantes com o mesmo esforço — porque foi onde importava.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Com muitos processos para cobrir e poucos auditores, o gestor do programa não dividiu as auditorias por igual. O processo especial, com histórico de não conformidades e operação noturna, recebeu mais auditorias e o auditor mais experiente. Os processos estáveis ficaram com frequência menor.</p>
 </div>
 `}, NULL),
 
@@ -2321,8 +2321,8 @@
 <div class="callout"><strong>Teste de ética:</strong> Antes de agir, pergunte-se: "Se esta decisão fosse publicada no mural da empresa, eu me sentiria confortável?" Se a resposta for não, repense.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Fernanda era auditora interna há dois anos na cooperativa agrícola quando recebeu uma tarefa difícil: auditar o setor de compras, chefiado por um amigo de longa data. Antes de iniciar, ela foi ao gestor do programa. "Tenho relação pessoal com o responsável pelo setor. Prefiro declarar isso formalmente antes de começar." O gestor documentou a situação e confirmou que Fernanda deveria prosseguir — mas com um segundo auditor acompanhando. A auditoria identificou duas NCs. Fernanda as registrou exatamente como encontrou. O amigo ficou desconfortável por um tempo, mas meses depois disse: "Foi você que me ajudou a organizar o processo. Eu precisava daquilo." A ética custou um desconforto momentâneo e construiu uma reputação duradoura.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Uma auditora interna recebeu a tarefa de auditar um setor chefiado por um amigo próximo. Antes de começar, declarou a relação ao gestor do programa, que registrou a situação e decidiu como conduzir. Declarar o conflito de interesse protege a imparcialidade e a própria auditora.</p>
 </div>
 
 <h3>Confidencialidade na prática</h3>
@@ -2472,8 +2472,8 @@
 <p>Ana apresenta as constatações na reunião de encerramento. O supervisor concorda com as NCs e se compromete a tratar em 30 dias. Ana emite o relatório em 3 dias úteis.</p>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Foi durante a observação no chão de fábrica que Ana teve o momento decisivo da auditoria. Ela estava acompanhando o operador do torno CNC quando ele fez a inspeção de uma peça. Algo não estava certo: a peça saiu da máquina, o operador a mediu com o paquímetro e a colocou na caixa de aprovadas. Mas Ana havia notado no procedimento que a frequência deveria ser 1 em cada 20 — e aquela era a primeira peça sendo medida em um lote muito maior. Ela não interrompeu, apenas anotou o momento e o número da peça. Mais tarde, ao verificar os registros, confirmou: 1 medição a cada 50 peças, consistentemente. Não era distração — era prática habitual. A constatação mais relevante da auditoria nasceu de um detalhe silencioso, observado com atenção.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Acompanhando o operador de um torno, a auditora percebeu que a frequência de inspeção praticada não era a do procedimento. A constatação só apareceu porque ela observou o trabalho real, em vez de apenas perguntar. A observação no posto de trabalho é uma das fontes de evidência mais fortes.</p>
 </div>
 `}, NULL),
 
@@ -2709,8 +2709,8 @@
 <div class="example"><strong>Erro clássico e como corrigir:</strong> O auditor iniciante encontra um formulário preenchido a lápis (em vez de caneta) e abre NC por "formulário preenchido a lápis". Mas não existe requisito (nem na norma, nem no procedimento da empresa) que proíba lápis. Isso e opinião pessoal, nãoNC. Se o procedimento exigir caneta, ai sim — mas cite o procedimento.</div>
 
 <div class="narration">
-  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Caso real</div>
-  <p>Lucas tinha 26 anos e era sua segunda auditoria como membro de equipe. Quando encontrou o formulário preenchido a lápis, sentiu aquela satisfação de "achei um problema". Anotou com entusiasmo. Na reunião de encerramento, quando mencionou a constatação, o auditor-líder Sérgio lhe deu um olhar sereno e, discretamente, passou um bilhetinho: "Qual é o requisito?" Lucas abriu o procedimento. Procurou. Não havia nada sobre caneta ou lápis. Ele mesmo retirou a constatação antes de ser questionado pelo auditado. No caminho de volta, Sérgio disse apenas: "Você vai lembrar disso para sempre." Lucas confirmou — nunca mais escreveu uma NC sem primeiro citar o requisito.</p>
+  <div class="narrator"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Exemplo</div>
+  <p>Um auditor iniciante achou um formulário preenchido a lápis e quis registrar uma não conformidade. O auditor-líder perguntou qual requisito tinha sido descumprido, e nenhum procedimento proibia aquilo. Toda constatação precisa de um critério: sem requisito, não há não conformidade.</p>
 </div>
 `}, NULL),
 

@@ -27,6 +27,7 @@ import { readFileSync } from 'node:fs';
 import { chaveServicoOk, dadosPainel, htmlPainel, mudarStatusTarefa } from './painel.js';
 import { painelPagamentos } from '../ead/liberacao.js';
 import { moderarDepoimento } from '../ead/depoimentos.js';
+import { dadosFunil, htmlFunil, paginaFunil } from './funil.js';
 
 const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
 const resend = criarResend(); // recusa do Resend vira erro (config/email.js)
@@ -317,6 +318,25 @@ export function router({ adminAuth, send404 }) {
     if (!chaveServicoOk(req)) return res.sendFile(join(ADMIN_DIR, 'crescimento.html'));
     if (!sql) return res.status(503).type('text').send('Banco indisponível');
     res.set('Cache-Control', 'no-store').type('html').send(htmlPainel(await dadosPainel(sql)));
+  });
+  // /admin/growth (13/12/2026): funil do EAD e da consultoria com % por etapa, receita e
+  // conversão por origem (growth/funil.js). Mesma proteção do /admin/crescimento: com a
+  // chave de serviço vem montado no servidor; sem ela, a página estática pede a chave do
+  // admin e busca /api/admin/growth com o Bearer (adminAuth, comparação timing-safe).
+  r.get('/admin/growth', async (req, res) => {
+    if (!chaveServicoOk(req)) return res.sendFile(join(ADMIN_DIR, 'growth.html'));
+    if (!sql) return res.status(503).type('text').send('Banco indisponível');
+    res.set('Cache-Control', 'no-store').type('html').send(paginaFunil(await dadosFunil(sql, req.query.dias)));
+  });
+  r.get('/api/admin/growth', adminAuth, async (req, res) => {
+    if (!sql) return res.status(503).json({ error: 'Serviço temporariamente indisponível' });
+    try {
+      const f = await dadosFunil(sql, req.query.dias);
+      res.set('Cache-Control', 'no-store').json({ html: htmlFunil(f, { linkJanela: '/admin/growth' }), dados: f });
+    } catch (err) {
+      console.error('Admin growth error:', err.message);
+      res.status(500).json({ error: 'Erro ao montar o funil' });
+    }
   });
   r.post('/admin/crescimento/tarefa', express.urlencoded({ extended: false, limit: '10kb' }), async (req, res) => {
     if (!chaveServicoOk(req)) return res.status(401).json({ ok: false, error: 'Não autorizado' });

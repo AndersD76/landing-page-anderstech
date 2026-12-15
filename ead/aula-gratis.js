@@ -7,6 +7,8 @@
 // Prospecta), a oferta do curso completo aparece no fim da aula e, 24 h depois,
 // sai um e-mail para quem não comprou (growth/mensageria.js, 'ead-aula1-24h').
 //
+// Freemium (decisão de 13/12/2026): a 1ª aula grátis de cada curso É o freemium; não há trial por tempo nem assinatura (curso avulso, acesso vitalício), então não existe renovação a medir.
+//
 // Regra de acesso, num lugar só: matrícula ativa abre tudo; sem matrícula, só a
 // 1ª aula de curso ativo. Quiz e certificado continuam exigindo matrícula.
 

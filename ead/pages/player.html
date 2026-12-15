@@ -403,6 +403,12 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
 .offer-buy{display:inline-block;background:var(--red);color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:15px 36px}
 .offer-buy:hover{background:#a52e32}
 .offer-mini{font-size:13px;color:#4b5563;margin-top:14px;line-height:1.6}
+.offer-next{font-size:14px;color:#374151;background:#f3f4f6;border-left:3px solid var(--red);padding:10px 14px;margin:-6px 0 20px}
+.upsell{margin-top:24px;padding:18px;border:1px solid #e5e7eb;background:#fff;text-align:left}
+.upsell h3{font-size:16px;color:var(--navy);margin-bottom:6px}
+.upsell p{font-size:14px;color:#4b5563;line-height:1.6;margin-bottom:10px}
+.upsell .upsell-btn{display:inline-block;background:var(--navy);color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 18px}
+.upsell .upsell-txt{display:block;margin-top:10px;font-size:13px;color:var(--navy)}
 .offer-links{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:24px;font-size:14px}
 .offer-links a,.offer-links button{color:var(--navy);font-weight:600;background:none;border:none;cursor:pointer;font-family:var(--ff-display);font-size:14px;text-decoration:underline;padding:0}
 
@@ -469,7 +475,8 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
 
   fetch(API+'/player/'+slug).then(function(r){
     if(r.status===403){window.location.href='/ead/checkout/'+slug;return}
-    if(r.status===401){window.location.href='/ead/login';return}
+    // Sessão vencida: volta para este curso depois de entrar (antes caía em "Meus cursos").
+    if(r.status===401){window.location.href='/ead/login?redirect='+encodeURIComponent(window.location.pathname+window.location.search);return}
     return r.json();
   }).then(function(data){
     if(!data||!data.course)return;
@@ -485,7 +492,7 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
       bar.style.display='flex';
       renderSidebar();
       var livre=primeiraLiberada();
-      if(livre)loadLesson(livre);else showOffer();
+      if(livre)loadLesson(livre);else showOffer('sem-aula-livre');
       return;
     }
     renderSidebar();
@@ -532,7 +539,7 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
     sidebar.querySelectorAll('.lesson-link').forEach(function(el){
       el.addEventListener('click',function(){
         sidebar.classList.remove('open');
-        if(el.dataset.bloqueada){showOffer();return}
+        if(el.dataset.bloqueada){showOffer('aula-bloqueada');return}
         loadLesson(parseInt(el.dataset.id));
       });
     });
@@ -547,7 +554,22 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
   }
 
   // Oferta do curso completo: no fim da aula grátis e ao clicar numa aula bloqueada.
-  function showOffer(){
+  // paywall_view (13/12/2026): o servidor grava uma vez por sessão e curso. Quem
+  // está logado fica fora da telemetria do navegador (regra 7), por isso o aviso.
+  function avisarOferta(momento){
+    try{fetch(API+'/player/'+encodeURIComponent(slug)+'/oferta-vista',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({momento:momento||'fim-aula'})})}catch(e){}
+  }
+  // Próxima aula do curso, do banco: o que a pessoa ganha logo depois de comprar.
+  function segundaAula(){
+    var achou=false;
+    for(var m=0;m<courseData.modules.length;m++){
+      var aulas=courseData.modules[m].aulas||[];
+      for(var a=0;a<aulas.length;a++){if(achou)return aulas[a];if(!aulas[a].bloqueada)achou=true}
+    }
+    return null;
+  }
+  function showOffer(momento){
+    avisarOferta(momento);
     if(keyHandler){document.removeEventListener('keydown',keyHandler);keyHandler=null}
     var o=courseData.oferta||{}, c=courseData.course, livre=primeiraLiberada(), feita=false;
     courseData.modules.forEach(function(m){(m.aulas||[]).forEach(function(a){if(a.id===livre&&a.completed)feita=true})});
@@ -562,11 +584,12 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
       +(feita?'<div class="offer-badge">Aula grátis concluída</div>':'')
       +'<h1>'+(feita?'Continue o curso ':'Esta aula faz parte do curso completo ')+esc(c.titulo)+'</h1>'
       +'<p class="offer-sub">'+(feita?'Você concluiu a 1ª aula. ':'')+'Com a compra, todas as aulas abrem aqui mesmo, e o seu progresso continua de onde está.</p>'
+      +(segundaAula()?'<p class="offer-next">Próxima aula: <b>'+esc(segundaAula().titulo)+'</b>'+(segundaAula().duracao?' &middot; '+esc(segundaAula().duracao):'')+'</p>':'')
       +'<ul>'+itens.join('')+'</ul>'
       +'<div class="offer-box">'
       +'<div class="offer-price">'+(o.preco_original?'<s>'+fmt(o.preco_original)+'</s>':'')+fmt(o.preco)+'</div>'
       +'<a class="offer-buy" href="/ead/checkout/'+esc(c.slug)+'" data-cta-produto="ead-player-oferta-'+esc(c.slug)+'">Comprar o curso completo</a>'
-      +'<p class="offer-mini">Pix, cartão ou boleto. '+esc(o.garantia||'')+'</p></div>'
+      +'<p class="offer-mini">'+(o.parcelas_max&&o.parcelas_max.parcelas>1?'Em até '+o.parcelas_max.parcelas+'x de '+fmt(o.parcelas_max.valorParcela)+' sem juros no cartão, ou Pix e boleto. ':'Pix, cartão de crédito ou boleto. ')+esc(o.garantia||'')+'</p></div>'
       +'<div class="offer-links">'+(livre?'<button type="button" id="offerRever">'+(feita?'Rever a 1ª aula':'Fazer a 1ª aula grátis')+'</button>':'')
       +'<a href="/ead/curso/'+esc(c.slug)+'">Ver o conteúdo programático</a><a href="/ead/meus-cursos">Meus cursos</a></div></div>';
     main.scrollTop=0;
@@ -678,7 +701,8 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
             rd.innerHTML='<h2>Aprovado!</h2>'
               +'<div class="score">'+Math.round(res.score)+'%</div>'
               +'<p>'+res.correct+' de '+res.total+' questões corretas</p>'
-              +(res.certificateCode?buildCertActions(res.certificateCode):'');
+              +(res.certificateCode?buildCertActions(res.certificateCode):'')
+              +upsell(res.proximo);
           }else{
             rd.className='exam-result failed';
             rd.innerHTML='<h2>Nota insuficiente</h2>'
@@ -846,7 +870,7 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
                   (m.aulas||[]).forEach(function(a){if(a.id===id)a.completed=true});
                 });
                 renderSidebar();
-                if(gratis){setTimeout(showOffer,900);return}
+                if(gratis){setTimeout(function(){showOffer('fim-aula')},900);return}
                 if(l.next){
                   nextBtn.textContent=l.next.titulo+' →';
                   nextBtn.className='slide-btn';
@@ -867,7 +891,7 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
             nextBtn.textContent='Ver o curso completo →';
             nextBtn.className='slide-btn green';
             nextBtn.disabled=false;
-            nextBtn.onclick=function(){showOffer()};
+            nextBtn.onclick=function(){showOffer('fim-aula')};
           }else if(l.next){
             nextBtn.textContent=l.next.titulo+' →';
             nextBtn.className='slide-btn';
@@ -1091,6 +1115,18 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
     });
   }
 
+  // Depois do certificado (13/12/2026): o próximo curso da trilha (ead/proximo.js,
+  // preço do banco) e, em texto, a consultoria para levar a norma para a empresa.
+  function upsell(p){
+    var h='<div class="upsell">';
+    if(p&&p.slug){
+      h+='<h3>Próximo passo: '+esc(p.titulo)+'</h3>'
+        +'<p>'+(p.carga_horaria?esc(p.carga_horaria)+' &middot; ':'')+fmt(p.preco)+'. A 1ª aula é grátis com a sua conta.</p>'
+        +'<a class="upsell-btn" href="/ead/curso/'+esc(p.slug)+'/comecar" data-cta-produto="ead-upsell-'+esc(p.slug)+'">Fazer a 1ª aula grátis</a>';
+    }
+    h+='<a class="upsell-txt" href="/contratar" data-cta-produto="ead-upsell-consultoria">Quer implantar na sua empresa com acompanhamento? Veja a consultoria e o preço na hora</a></div>';
+    return h;
+  }
   function buildCertActions(code){
     var certUrl='https://anderstech.net/ead/certificado/'+code;
     var titulo=(courseData&&courseData.course&&courseData.course.titulo)||'um curso Anders Tech';
@@ -1167,38 +1203,9 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
     var isRecap=!!sc.querySelector('.recap-slide');
     var slideText=(sc.textContent||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 
-    var CASES=[
-      {keys:['processo','pdca','ciclo','fluxo','sipoc'],title:'Caso real: Metalúrgica no ABC Paulista',text:'Uma metalúrgica de 45 funcionários reduziu 30% dos retrabalhos em 6 mêses ao mapear seus processos-chave com SIPOC. O segredo foi envolver os próprios operadores na documentação — eles conheciam os gargalos que a gestão não via.'},
-      {keys:['qualidade','sgq','sistema de gestao'],title:'Caso real: Indústria alimenticia no RS',text:'Uma fábrica de embutidos no RS obteve a ISO 9001 em 8 mêses investindo R$ 15 mil. A chave: painéis visuais no chão de fábrica mostrando indicadores em tempo real. O engajamento da equipe triplicou e o índice de reclamações caiu 45%.'},
-      {keys:['risco','riscos','ameaca','oportunidade','mentalidade'],title:'Caso real: Construtora em Minas Gerais',text:'Uma construtora mapeou 47 riscos antes de iniciar uma obra pública. Resultado: zero não-conformidades na auditoria de certificação, projeto entregue 2 semanas antes do prazo e economia de R$ 200 mil em retrabalho evitado.'},
-      {keys:['auditoria','auditor','verificar','avaliar','evidencia'],title:'Caso real: Autopeças em São Paulo',text:'Uma indústria de peças automotivas transformou auditorias internas de "caça às bruxas" em sessões colaborativas de melhoria. Ações corretivas caíram 60% em um ano e a equipe passou a solicitar mais auditorias voluntariamente.'},
-      {keys:['cliente','satisfacao','requisito','atender','expectativa'],title:'Caso real: Empresa de TI em Florianopolis',text:'Uma empresa de TI implementou pesquisas NPS trimêstrais integradas ao SGQ. Em 18 mêses, satisfação subiu de 6.2 para 8.7, churn reduziu 40%, e o CEO afirma que "a ISO 9001 se pagou em 3 mêses".'},
-      {keys:['lideranca','lider','direcao','alta direcao','comprometimento','engajamento'],title:'Caso real: Logística em Santa Catarina',text:'O CEO de uma empresa de logística passou a participar das reuniões de análise crítica mensalmente. O engajamento da equipe com o SGQ dobrou em 3 mêses e surgiram 22 ideias de melhoria vindas do operacional.'},
-      {keys:['melhoria','melhorar','acao corretiva','nao conformidade','desvio'],title:'Caso real: Fabrica de embalagens em Curitiba',text:'Uma fábrica criou um programa de sugestões vinculado ao SGQ com prêmios mensais. Em um ano: 340 sugestões recebidas, 78% implementadas, gerando economia de R$ 180 mil e aumento de 25% na produtividade.'},
-      {keys:['documento','documentacao','informacao documentada','registro','controle'],title:'Caso real: Engenharia civil no Rio de Janeiro',text:'Uma empresa de engenharia reduziu 70% dos documentos obsoletos ao migrar para controle digital com versionamento automatico. Auditorias ficaram 3x mais rápidas e eliminaram a eterna busca por "última versão".'},
-      {keys:['indicador','kpi','medicao','monitoramento','resultado','desempenho'],title:'Caso real: Farmacêutica em Goias',text:'Uma indústria farmacêutica criou dashboard com 12 KPIs do SGQ atualizados em tempo real via sensores IoT. Tempo de reação a desvios caiu de 5 dias para 4 horas. O investimento de R$ 40 mil retornou em 2 mêses.'},
-      {keys:['fornecedor','fornecedores','compra','aquisicao','externo','terceiro'],title:'Caso real: Montadora no Parana',text:'Uma montadora implementou avaliação trimêstral de fornecedores críticos com critérios da ISO 9001. Em 2 anos, devoluções por matéria-prima defeituosa caíram 85% e o custo de inspeção de recebimento foi cortado pela metade.'},
-      {keys:['certificacao','certificado','organismo','acreditacao','selo'],title:'Caso real: Microempresa no Ceara',text:'Uma empresa de 15 funcionários obteve a ISO 9001 com investimento de R$ 12 mil. O retorno veio em 4 mêses: 3 novos contratos com grandes empresas que exigiam a certificação como pré-requisito, dobrando o faturamento.'},
-      {keys:['contexto','parte interessada','ambiente','externo','interno','swot'],title:'Caso real: Startup de SaaS em Campinas',text:'Uma startup usou a análise de contexto (cláusula 4.1) para identificar a LGPD como questão externa crítica. Implementaram controles preventivos e fecharam 3 contratos enterprise que exigiam conformidade com proteção de dados.'},
-      {keys:['competencia','treinamento','capacitacao','conhecimento','pessoa','recurso'],title:'Caso real: Rede de clínicas em Goiania',text:'Uma rede de clínicas criou trilhas de competência por função alinhadas ao requisito 7.2. A rotatividade de funcionários caiu 35% e erros em procedimentos clinicos reduziram 50% em 12 mêses.'},
-      {keys:['planejamento','objetivo','meta','estrateg'],title:'Caso real: Cooperativa agricola no Mato Grosso',text:'Uma cooperativa implementou SGQ simplificado baseado na ISO 9001 com objetivos mensuráveis por safra. Com processos padronizados, conseguiu exportar para a Europa pela primeira vez, atendendo requisitos de rastreabilidade.'},
-      {keys:['auditoria interna','programa de auditoria','iso 19011','auditor interno','auditor-lider'],title:'Caso real: Química em Camacari (BA)',text:'Uma indústria química formou 8 auditores internos entre os próprios engenheiros de processo. Em vez de contratar consultoria, as auditorias cruzadas entre áreas revelaram 23 melhorias no primeiro ciclo — e o custo do programa foi 80% menor que a proposta externa.'},
-      {keys:['entrevista','pergunta aberta','mostre-me','coleta de evidencia','evidencia objetiva'],title:'Caso real: Frigorifico em Chapeco (SC)',text:'Um auditor interno trocou o interrogatorio de checklist por perguntas abertas ("Me mostre como você faz..."). Os operadores pararam de "decorar respostas" e passaram a mostrar a prática real. Resultado: 3 falhas sistemicas de rastreabilidade encontradas que 5 auditorias anteriores não tinham visto.'},
-      {keys:['nao conformidade','nao-conformidade','constatacao','nc maior','nc menor','classificar'],title:'Caso real: Construtora em Recife (PE)',text:'Uma construtora padronizou a redação de NCs no formato critério-evidência-falha. As discussões de "isso não é NC" em reuniões de encerramento caíram 90%, e o tempo médio de tratamento de ação corretiva caiu de 45 para 18 dias, porque a causa ficou clara desde o registro.'},
-      {keys:['relatorio de auditoria','follow-up','reuniao de encerramento','eficacia da acao'],title:'Caso real: Metalmecânica em Caxias do Sul (RS)',text:'Uma metalmecânica instituiu follow-up formal 60 dias após cada auditoria interna. Antes, 40% das ações corretivas "morriam" sem verificação de eficácia. Depois de 2 ciclos, a reincidência de NCs caiu de 35% para 8% — o follow-up virou a etapa mais valorizada do programa.'},
-      {keys:['checklist','plano de auditoria','amostragem','analise documental','preparacao'],title:'Caso real: Hospital em Belo Horizonte (MG)',text:'A equipe de qualidade de um hospital passou a dedicar 2 horas de análise documental antes de cada auditoria interna. Os checklists ficaram direcionados aos riscos reais de cada setor e a duração das auditorias caiu 30%, com o dobro de constatações relevantes.'},
-      {keys:['sipoc','mapeamento de processo','entrada','saida','fornecedor interno'],title:'Caso real: Distribuidora em Uberlandia (MG)',text:'Uma distribuidora mapeou o processo de expedição com SIPOC em um workshop de 4 horas com a própria equipe. Descobriram que 3 retrabalhos cronicos vinham de uma entrada mal definida (pedido sem horário de corte). Corrigida a interface, os erros de embarque caíram 62% em 3 mêses.'},
-      {keys:['fluxograma','swimlane','raia','desenho do processo','simbolo'],title:'Caso real: Seguradora em Porto Alegre (RS)',text:'Uma seguradora desenhou o fluxo de sinistros em swimlanes e descobriu que o processo cruzava 7 departamentos com 4 aprovações redundantes. Eliminando 2 raias e 3 handoffs, o tempo de resposta ao cliente caiu de 12 para 5 dias úteis — sem contratar ninguém.'},
-      {keys:['leading','lagging','tendencia','balanced scorecard','bsc','dashboard'],title:'Caso real: Transportadora em Itajai (SC)',text:'Uma transportadora media só indicadores de resultado (entregas no prazo). Ao adicionar 3 indicadores de tendência (manutenção preventiva em dia, horas de treinamento, checklist de saída), passou a agir ANTES do atraso acontecer. Pontualidade subiu de 87% para 96% em um semêstre.'},
-      {keys:['gargalo','lead time','tempo de ciclo','desperdicio','fila'],title:'Caso real: Gráfica em São Bernardo (SP)',text:'Uma gráfica cronometrou o lead time de orçamento e descobriu que 70% do tempo era fila na mêsa de um único aprovador. Criaram alçada de aprovação até R$ 5 mil para os vendedores: o prazo de resposta caiu de 3 dias para 4 horas e a taxa de conversão de orçamentos subiu 28%.'},
-      {keys:['pop','procedimento operacional','instrucao de trabalho','padronizacao de processo'],title:'Caso real: Panificadora industrial em Fortaleza (CE)',text:'Uma panificadora industrial reescreveu 40 POPs com fotos e linguagem do chão de fábrica, validados pelos próprios operadores. O tempo de treinamento de novatos caiu pela metade e a variação de peso do produto entre turnos práticamente desapareceu.'},
-      {keys:['seiri','etiqueta vermelha','descarte','area de quarentena','senso de utilizacao'],title:'Caso real: Autopeças em Sorocaba (SP)',text:'No primeiro Seiri, uma fábrica de autopeças etiquetou 1.200 itens e liberou 180 m2 de area util — o equivalente a um barração que iam alugar por R$ 8 mil/mês. A venda de sucata e equipamentos parados ainda gerou R$ 34 mil de caixa.'},
-      {keys:['seiton','shadow board','enderecamento','um lugar para cada coisa','30 segundos','senso de organizacao'],title:'Caso real: Manutenção industrial em Joinville (SC)',text:'A equipe de manutencao implantou shadow boards e endereçamento de ferramentas. O tempo medio de busca caiu de 4 minutos para 30 segundos, e as compras duplicadas de ferramenta "sumida" (R$ 2 mil/mês) práticamente zeraram.'},
-      {keys:['seiso','limpeza como inspecao','vazamento','anomalia','senso de limpeza'],title:'Caso real: Têxtil em Americana (SP)',text:'Ao adotar o Seiso como inspeção, os operadores de uma têxtil passaram a reportar vazamentos e folgas durante a limpeza diária de 10 minutos. As quebras não programadas de teares caíram 43% em 6 mêses — antes mêsmo de qualquer investimento em manutenção preditiva.'},
-      {keys:['seiketsu','estado padrao','foto do padrao','gestao visual','senso de padronizacao'],title:'Caso real: Alimentos em Marilia (SP)',text:'Uma fábrica de alimentos fixou fotos do "estado padrão" em cada posto de trabalho. A pergunta da auditoria virou "está igual à foto?" — simples o suficiente para qualquer pessoa responder. A nota media das auditorias 5S subiu de 62% para 91% em 4 mêses.'},
-      {keys:['shitsuke','disciplina','auditoria 5s','habito','sustentacao'],title:'Caso real: Plasticos em Manaus (AM)',text:'Uma fábrica de plásticos manteve auditorias 5S quinzenais por 18 mêses, com resultados expostos em quadro e reconhecimento simbolico por área. Quando a auditoria virou rotina esperada (e não fiscalização), o 5S sobreviveu a troca de 2 gerentes e virou cultura — o teste real do Shitsuke.'},
-      {keys:['dia d','cinco sensos','implantacao do 5s','faxina'],title:'Caso real: Metalúrgica em Contagem (MG)',text:'Uma metalúrgica fez o Dia D do 5S com produção parada, 100% do efetivo envolvido e diretoria presente de uniforme. Custo total: R$ 2.400 em materiais e um dia de produção. Em contrapartida, o "antes e depois" fotografico engajou a equipe de um jeito que 3 anos de campanhas de cartaz nunca conseguiram.'}
-    ];
+    // Os cartões de "caso" que ficavam aqui (30 histórias com empresa e número sem
+    // fonte) saíram em 13/12/2026: regra 3 do CLAUDE.md, nada inventado. As aulas
+    // trazem os próprios exemplos (migrations/028_ead_sem_caso_inventado.sql).
     var TIPS=[
       {keys:['processo'],tip:'Comece mapeando seus 3 processos mais críticos antes de tentar documentar tudo. Foco no que impacta diretamente o cliente.'},
       {keys:['documento','documentacao','informacao documentada'],tip:'A ISO 9001:2015 fala em "informação documentada", não em "manual da qualidade". Documente o necessário, não o burocrático.'},
@@ -1278,16 +1285,6 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
         +'<div class="reveal-body"><p>Esses indicadores mostram a relevância global do tema que você está estudando. Reflita: <strong>como sua empresa se posiciona</strong> nesse cenario?</p><p>Entender o contexto macro ajuda a justificar investimentos internos e a mostrar para a direcao o valor de implementar boas práticas.</p></div>';
       kg.after(card);
     });
-
-    // 3. CASE STUDY CARD
-    var caseMatch=findMatch(CASES,slideText);
-    if(caseMatch&&idx>0&&!isRecap&&!hasInteractive(content)){
-      var cc=document.createElement('div');
-      cc.className='case-card';
-      cc.innerHTML='<button class="case-trigger"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg> '+caseMatch.title+'<span class="reveal-arrow">&#9660;</span></button>'
-        +'<div class="case-body"><p>'+caseMatch.text+'</p></div>';
-      sc.appendChild(cc);
-    }
 
     // 4. ACTION CARD (apply in practice) - odd slides
     if(idx%2===1&&!isRecap&&!hasInteractive(content)){

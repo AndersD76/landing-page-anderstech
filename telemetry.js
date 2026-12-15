@@ -38,7 +38,32 @@ export const EVENTOS = new Set([
   // Gravado só pelo servidor, no webhook do Asaas (ead/asaas.js, RECUSAS), desde
   // 12/12/2026: sem ele o funil não tinha pagamento recusado. props: produto, motivo.
   'pagamento_recusado',
+  // Funil do EAD (13/12/2026), ver EVENTOS_SERVIDOR abaixo.
+  'signup',
+  'activation',
+  'paywall_view',
+  'checkout_started',
+  'purchase',
+  'cancel',
 ]);
+
+// Funil do EAD e da consultoria (13/12/2026). Só o servidor grava estes nomes:
+// POST /api/telemetry descarta, então nenhum navegador fabrica cadastro, compra ou
+// reembolso. Quem está logado no EAD não conta como visita (regra 7), e o funil
+// do curso acontece justamente logado: medir no servidor é o que dá número
+// inteiro, sem cookie, com person_id derivado do e-mail (nunca o e-mail).
+//   signup            conta de aluno criada (ead/routes.js, register)
+//   activation        1ª aula concluída pelo aluno, em qualquer curso
+//   paywall_view      oferta do curso vista no fim da aula grátis (player)
+//   checkout_started  pedido do EAD criado; props.valor em R$ (a conversão
+//                     de negócio continua em `conversoes`, growth/conversoes.js)
+//   cancel            pedido de reembolso da garantia de 7 dias; props.valor em R$
+//   purchase          reservado e NUNCA gravado aqui: a compra é a linha
+//                     payment_succeeded de `conversoes`, só pelo webhook conferido.
+//                     O painel (growth/funil.js) lê de lá; gravar aqui duplicaria.
+// subscription_renewed não existe: não há assinatura (curso avulso, consultoria
+// parcelada é a mesma venda).
+export const EVENTOS_SERVIDOR = new Set(['signup', 'activation', 'paywall_view', 'checkout_started', 'purchase', 'cancel']);
 
 // Flag própria, independente do NODE_ENV que liga o GA4: a telemetria roda em
 // dev E em produção. O gate de consentimento (LGPD) é aplicado no cliente,
@@ -196,8 +221,9 @@ async function vincularPessoa(sql, anonymousId, pid) {
  * aberta — navegação de quem já é cliente não é visita, então o page_view dele
  * não entra na contagem (os demais eventos seguem como antes).
  */
-export function eventosAceitos(brutos, { logado = false } = {}) {
-  const eventos = normalizarLote(brutos);
+export function eventosAceitos(brutos, { logado = false, servidor = false } = {}) {
+  let eventos = normalizarLote(brutos);
+  if (!servidor) eventos = eventos.filter(e => !EVENTOS_SERVIDOR.has(e.event));
   return logado ? eventos.filter(e => e.event !== 'page_view') : eventos;
 }
 
@@ -212,4 +238,19 @@ export async function registrar(sql, brutos, opcoes = {}) {
   if (ident) await vincularPessoa(sql, ident.anonymous_id, ident.person_id);
 
   return { gravados };
+}
+
+/**
+ * Evento do funil gravado pelo servidor (EVENTOS_SERVIDOR). `email` vira só o
+ * person_id (hash); props passa pela mesma limpeza de PII. Nunca lança: falha de
+ * medição não pode derrubar cadastro, aula ou pedido.
+ */
+export async function registrarDoServidor(sql, evento, props = {}, { email = null } = {}) {
+  if (!EVENTOS_SERVIDOR.has(evento) || evento === 'purchase') return { gravados: 0 };
+  try {
+    return await registrar(sql, [{ event: evento, email: email || undefined, props }], { servidor: true });
+  } catch (err) {
+    console.error(`[telemetria] ${evento}:`, err.message);
+    return { gravados: 0 };
+  }
 }

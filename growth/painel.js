@@ -16,6 +16,7 @@ import { dados as dadosPbqph } from '../pbqph/dados.js';
 import { readFileSync } from 'node:fs';
 import { depoimentosParaModerar } from '../ead/depoimentos.js';
 import { TITULOS_HOME, tituloAbAtivo } from './titulo-ab.js';
+import { dadosFunil, htmlFunil, CSS_FUNIL } from './funil.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -59,7 +60,7 @@ async function seguro(p, padrao) {
 export async function dadosPainel(sql, dias = 30) {
   await seguro(sincronizarTarefas(sql), null);
   const intervalo = `${dias} days`;
-  const [tarefas, visitas, porOrigem, leads, conv, filas, seo, mudancas, prospeccao, titulos, depoimentos] = await Promise.all([
+  const [tarefas, visitas, porOrigem, leads, conv, filas, seo, mudancas, prospeccao, titulos, depoimentos, funil] = await Promise.all([
     seguro(sql`SELECT chave, tipo, titulo, passos, minutos, status, mudou_em FROM tarefas_dono`, []),
     seguro(sql`SELECT COUNT(DISTINCT COALESCE(session_id, anonymous_id)) FILTER (WHERE event = 'page_view')::int AS sessoes,
                       COUNT(DISTINCT COALESCE(session_id, anonymous_id)) FILTER (WHERE event = 'cta_whatsapp_click')::int AS whatsapp,
@@ -102,13 +103,15 @@ export async function dadosPainel(sql, dias = 30) {
                 WHERE props->>'titulo_var' IS NOT NULL AND ts > NOW() - ${intervalo}::interval
                 GROUP BY 1 ORDER BY 1`, []),
     seguro(depoimentosParaModerar(sql), []),
+    // Funil do EAD e da consultoria com % por etapa (growth/funil.js, 13/12/2026).
+    seguro(dadosFunil(sql), null),
   ]);
   const ordem = new Map(TAREFAS.map((t, i) => [t.chave, i]));
   return {
     dias,
     tarefas: tarefas.filter(t => ordem.has(t.chave)).sort((a, b) => ordem.get(a.chave) - ordem.get(b.chave)),
     visitas: visitas[0] || {}, porOrigem, leads: leads[0] || {}, conv, filas, seo, mudancas, prospeccao,
-    titulos, depoimentos,
+    titulos, depoimentos, funil,
   };
 }
 
@@ -194,7 +197,7 @@ export function htmlPainel(d) {
 <style>body{font-family:system-ui,sans-serif;margin:0;background:#f5f5f4;color:#1c1917}main{max-width:1100px;margin:0 auto;padding:16px}
 .card{background:#fff;border:1px solid #e7e5e4;border-radius:12px;padding:12px 14px;margin:8px 0}.card p{margin:6px 0 10px;color:#44403c;line-height:1.5}
 .tab{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #f0efed}
-.sub{color:#78716c}.vazio{padding:12px;border:1px dashed #d6d3d1;border-radius:10px;color:#78716c}button{cursor:pointer;padding:5px 10px}</style>
+.sub{color:#78716c}${CSS_FUNIL}.vazio{padding:12px;border:1px dashed #d6d3d1;border-radius:10px;color:#78716c}button{cursor:pointer;padding:5px 10px}</style>
 </head><body><main>
 <h1>Crescimento · Anders Tech</h1><p class="sub">Últimos ${d.dias} dias. Ações ficam no app; aqui só o que depende de você.</p>
 
@@ -205,7 +208,8 @@ ${fechadas.length ? `<details><summary>Concluídas (${fechadas.length})</summary
 <h2>Funil (${d.dias} dias)</h2>
 <div class="tab"><table><thead><tr><th>Visitas (sessões)</th><th>Usaram ferramenta grátis</th><th>Clicaram no WhatsApp</th><th>Leads</th><th>Checkouts</th><th>Pagamentos</th><th>Receita</th></tr></thead>
 <tbody><tr><td>${n(d.visitas.sessoes)}</td><td>${n(d.visitas.iscas)}</td><td>${n(d.visitas.whatsapp)}</td><td>${n(d.leads.leads)}</td><td>${n(totConv.checkouts)}</td><td>${n(totConv.vendas)}</td><td>${brl(totConv.receita)}</td></tr></tbody></table></div>
-<p class="sub">Visitas contam só quem aceitou a medição no banner (LGPD).</p>
+<p class="sub">Visitas contam sessões abertas no site, com ou sem aceite do aviso de cookies: desde 05/12/2026 o page_view sai sem cookie e sem dado pessoal (regra 7). Robôs, alunos e clientes logados e o navegador do dono ficam fora.</p>
+${d.funil ? htmlFunil(d.funil, { linkJanela: '/admin/growth' }) : ''}
 ${d.conv.length ? `<div class="tab"><table><thead><tr><th>Canal</th><th>Leads</th><th>Checkouts</th><th>Pagamentos</th><th>Receita</th></tr></thead><tbody>${d.conv.map(c => `<tr><td>${esc(c.canal)}</td><td>${n(c.leads)}</td><td>${n(c.checkouts)}</td><td>${n(c.vendas)}</td><td>${brl(c.receita)}</td></tr>`).join('')}</tbody></table></div>` : ''}
 ${d.porOrigem.length ? `<h3>Visitas por origem (utm_source)</h3><div class="tab"><table><tbody>${d.porOrigem.map(o => `<tr><td>${esc(o.origem)}</td><td>${n(o.sessoes)}</td></tr>`).join('')}</tbody></table></div>` : ''}
 

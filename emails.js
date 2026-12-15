@@ -1,4 +1,4 @@
-import { EMPRESA } from './config/empresa.js';
+import { EMPRESA, waLink } from './config/empresa.js';
 
 const BRAND = { navy: '#203864', red: '#FE0000', paper: '#F4F6FA', white: '#FFFFFF' };
 
@@ -158,14 +158,33 @@ export function diagnosticoTransicaoDelivery({ nome, url, pct, lacunas }) {
 // Centralizados aqui (achado #55d): antes viviam inline em ead/routes.js, com
 // marcação e rodapé próprios, divergindo da identidade dos demais e-mails.
 
-export function eadBoasVindas({ nome }) {
+// Boas-vindas do aluno (13/12/2026). O link levava sempre à grade de cursos, sem UTM,
+// e o WhatsApp saía cru, sem a origem (regra 2). Quem veio pela aula grátis volta
+// direto para ela; o texto não fala mais em "casos reais" (não há caso publicado).
+// Sem senha no cadastro, o e-mail diz como entrar de novo: pelo link de acesso.
+const UTM_BOAS_VINDAS = 'utm_source=anderstech&utm_medium=email&utm_campaign=ead-boas-vindas';
+export function eadBoasVindas({ nome, aula = null, semSenha = false }) {
+  const destino = aula && /^[a-z0-9-]{2,80}$/.test(aula) ? `/ead/curso/${aula}/comecar` : '/ead/meus-cursos';
+  const rotulo = aula ? 'Fazer a 1ª aula grátis' : 'Ir para Meus cursos';
   return layout(`<div class="body">
-<h2>Bem-vindo aos Cursos Anders Tech, ${esc(nome.split(' ')[0])}!</h2>
-<p>Sua conta foi criada com sucesso. Os treinamentos são de gestão da qualidade aplicada à indústria — conteúdo prático, com templates e casos reais.</p>
-<a href="https://anderstech.net/ead/cursos" class="cta">Ver os treinamentos</a>
+<h2>Bem-vindo aos Cursos Anders Tech, ${esc(String(nome || '').split(' ')[0])}!</h2>
+<p>Sua conta foi criada. Os treinamentos são de gestão da qualidade aplicada à indústria, com exercícios e modelos para baixar. A 1ª aula de cada curso abre com a sua conta.</p>
+<a href="https://anderstech.net${destino}?${UTM_BOAS_VINDAS}" class="cta">${rotulo}</a>
+${semSenha ? `<p style="font-size:13px">Para entrar de novo, use <b>Receber link de acesso</b> na tela de entrada: o link chega neste e-mail e vale por 30 minutos. Se preferir senha, crie uma em "Meus cursos".</p>` : ''}
 <hr class="divider">
 <p>Dúvidas? Fale com a gente no WhatsApp:</p>
-<a href="https://wa.me/5554999648368" style="color:${BRAND.navy};font-size:14px;font-weight:600;text-decoration:none">(54) 99964-8368 →</a>
+<a href="${waLink('Olá! Vim pelo e-mail de boas-vindas dos cursos')}" style="color:${BRAND.navy};font-size:14px;font-weight:600;text-decoration:none">(54) 99964-8368 →</a>
+</div>`);
+}
+
+// Link de acesso sem senha (13/12/2026): pedido pela própria pessoa na tela de
+// entrada ou no cadastro com e-mail que já tem conta. Transacional, sai sempre.
+export function eadLinkAcesso({ nome, link, minutos = 30 }) {
+  return layout(`<div class="body">
+<h2>Seu link de acesso${nome ? ', ' + esc(String(nome).split(' ')[0]) : ''}</h2>
+<p>Clique no botão para entrar nos Cursos Anders Tech sem senha.</p>
+<a href="${esc(link)}" class="cta">Entrar nos cursos</a>
+<p style="font-size:13px">O link vale por ${minutos} minutos e só pode ser usado uma vez. Se não foi você quem pediu, ignore este e-mail: ninguém entra na sua conta sem abrir este link.</p>
 </div>`);
 }
 
