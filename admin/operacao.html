@@ -33,7 +33,7 @@ button.p{font:inherit;font-size:.75rem;padding:3px 8px;border:1px solid var(--li
 <div id="auth"><b>Operação — Anders Tech</b><input type="password" id="chave" placeholder="Chave de acesso"><button id="entrar">Entrar</button><div id="erro" style="color:var(--red);display:none">Chave inválida.</div></div>
 <div id="app" style="display:none">
 <header><b>Operação</b><a href="/admin">Leads</a><a href="/admin/crescimento">Crescimento</a><a href="/admin/organico">Orgânico</a>
-<div class="tabs" id="tabs"><button data-t="estado" class="on">Estado</button><button data-t="contas">Outbound</button><button data-t="tarefas">Tarefas</button><button data-t="fila">Fila de e-mails</button><button data-t="posts">Posts</button><button data-t="parceiros">Parceiros-alvo</button><button data-t="midia">Mídia paga</button></div></header>
+<div class="tabs" id="tabs"><button data-t="estado" class="on">Estado</button><button data-t="pagamentos">Pagamentos (Asaas)</button><button data-t="contas">Outbound</button><button data-t="tarefas">Tarefas</button><button data-t="fila">Fila de e-mails</button><button data-t="posts">Posts</button><button data-t="parceiros">Parceiros-alvo</button><button data-t="midia">Mídia paga</button></div></header>
 <main id="m"></main>
 </div>
 <script>
@@ -52,6 +52,24 @@ const ABAS = {
 <section><h2>Fila</h2>${tab(['Tipo', 'Status', 'Quantas'], (e.fila || []).map(f => [esc(f.tipo), esc(f.status), f.n]))}</section>
 <section><h2>Contas de outbound</h2>${tab(['Status', 'Contas', 'Com e-mail'], (e.contas || []).map(c => [esc(c.status), c.n, c.com_email]))}</section>
 <section><h2>As 5 objeções (para a ligação)</h2>${tab(['Objeção', 'Resposta'], e.objecoes.map(([o, r]) => [esc(o), esc(r)]))}</section>`;
+  },
+  async pagamentos(conferir) {
+    const p = await api('/api/admin/operacao/pagamentos' + (conferir === true ? '?conferir=1' : ''));
+    const w = p.webhook || {}, c = w.resultado;
+    const dt = (d) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+    const cor = (st) => st === 'erro' || st === 'nao_conferiu' ? 'color:#b91c1c;font-weight:600' : st === 'processado' ? 'color:#15803d' : '';
+    const conf = c ? (c.ok ? '<span class="tag on-tag">webhook certo</span>' : `<b style="color:#b91c1c">Webhook com problema:</b><ul style="margin:6px 0 0 18px">${c.problemas.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`)
+      + `<p class="vazio" style="margin-top:6px">Chave: ${esc(c.modo)} · conferido em ${dt(c.conferidoEm)}${c.acao ? ' · webhook ' + esc(c.acao) + ' automaticamente' : ''}</p>`
+      : `<p class="vazio">${esc(w.erro || 'Ainda não conferido (o servidor confere 20 s depois de subir e 1x por dia).')}</p>`;
+    return `<section><h2>Configuração do webhook no Asaas</h2>${conf}
+<p style="margin-top:8px"><button class="p" id="conferirWh">Conferir agora</button> <span class="vazio">Só leitura. ${p.autoconfig ? 'ASAAS_AUTOCONFIG_WEBHOOK ligado: o app corrige sozinho.' : 'Correção automática desligada (ASAAS_AUTOCONFIG_WEBHOOK).'}</span></p>
+${p.retornoRecusado && p.retornoRecusado.em ? `<p style="margin-top:8px;color:#b45309">O Asaas recusou a volta ao site (successUrl) em ${dt(p.retornoRecusado.em)}: ${esc(p.retornoRecusado.motivo)}. As cobranças saem sem a volta automática até o domínio estar cadastrado na conta do Asaas.</p>` : ''}</section>
+<section><h2>Últimos 7 dias</h2>${tab(['Status', 'Eventos'], (p.resumo || []).map(r => [`<span style="${cor(r.status)}">${esc(r.status)}</span>`, r.n]), 'Nenhum evento do Asaas nos últimos 7 dias.')}</section>
+<section><h2>Falhas (30 dias)</h2>${tab(['Quando', 'Evento', 'Referência', 'Status', 'Detalhe', 'Tentativas'], (p.falhas || []).map(e => [dt(e.recebido_em), esc(e.evento), esc(e.referencia || '—'), `<span style="${cor(e.status)}">${esc(e.status)}</span>`, esc(e.erro || e.resultado || ''), e.tentativas]), 'Nenhuma falha.')}</section>
+<section><h2>Pedidos esperando pagamento (72 h)</h2>${tab(['Produto', 'Pedido', 'Status', 'Forma', 'Valor', 'Criado', 'Cartão recusado'], (p.pendentes || []).map(o => [esc(o.produto), o.id, esc(o.status), esc(o.metodo), 'R$ ' + Number(o.valor).toFixed(2).replace('.', ','), dt(o.created_at), o.recusado_em ? dt(o.recusado_em) : '—']), 'Nenhum pedido pendente.')}
+<p class="vazio" style="margin-top:6px">A cada 10 min o servidor consulta estes pedidos na API do Asaas e libera o que já foi pago, mesmo sem webhook.</p></section>
+<section><h2>Parcelas da consultoria vencidas</h2>${tab(['Pedido', 'Cliente', 'Parcela', 'Vencimento', 'Valor'], (p.parcelas || []).map(x => [x.pedido_id, esc(x.razao_social), x.numero || '—', x.vencimento ? new Date(x.vencimento).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '—', 'R$ ' + Number(x.valor || 0).toFixed(2).replace('.', ',')]), 'Nenhuma parcela vencida.')}</section>
+<section><h2>Últimos eventos</h2>${tab(['Quando', 'Evento', 'Origem', 'Referência', 'Status', 'Resultado', 'Repetidos'], (p.eventos || []).map(e => [dt(e.recebido_em), esc(e.evento), esc(e.origem), esc(e.referencia || '—'), `<span style="${cor(e.status)}">${esc(e.status)}</span>`, esc(e.erro || e.resultado || ''), e.duplicados || 0]), 'Nenhum evento ainda.')}</section>`;
   },
   async contas() {
     const l = await api('/api/admin/operacao/contas');
@@ -94,6 +112,7 @@ document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   try {
     if (b.dataset.t) { aba = b.dataset.t; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); return pintar(); }
+    if (b.id === 'conferirWh') { b.textContent = 'Conferindo…'; $('m').innerHTML = await ABAS.pagamentos(true); return; }
     if (b.id === 'sinc') { b.textContent = 'Atualizando…'; const r = await api('/api/admin/operacao/contas/sincronizar', { method: 'POST' }); alert(`${r.contas} contas na área; ${r.comEmail ?? '?'} com e-mail.`); return pintar(); }
     if (b.id === 'lote') { const r = await api('/api/admin/operacao/contas/iniciar-lote', { method: 'POST', body: JSON.stringify({ n: 15 }) }); alert(`${r.iniciadas} sequência(s) iniciada(s).`); return pintar(); }
     if (b.dataset.iniciar) { await api('/api/admin/operacao/contas/' + encodeURIComponent(b.dataset.iniciar) + '/iniciar', { method: 'POST' }); return pintar(); }
