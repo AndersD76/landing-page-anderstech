@@ -180,6 +180,8 @@ h1,h2,h3,h4 { font-family: var(--ff-display); font-weight: 600; line-height: 1.0
 .nav-cta a, .nav-cta .btn span { white-space: nowrap; }
 @media (max-width: 1440px) and (min-width: 981px) { .nav-links a { padding: 9px 10px; } .nav-inner { gap: 14px; } .nav-phone-num { display: none; } }
 @media (max-width: 640px) { .nav .brand img { height: 62px !important; } }
+/* 320–360 px (celular pequeno): com o logo de 62 px a nav passava 27 px da tela (medido em 15/12/2026). */
+@media (max-width: 360px) { .nav .brand img { height: 48px !important; } .nav-inner { gap: 8px; } }
 .brand .logo, .brand .logo-img { width: 52px; height: 52px; flex: none; object-fit: contain; transition: filter .35s; }
 .brand .wm { font-family: var(--ff-display); font-weight: 700; font-size:1.625rem; letter-spacing: -.04em; color: #fff; line-height: 1; transition: color .35s; }
 .brand .wm b { color: var(--red); }
