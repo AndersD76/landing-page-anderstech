@@ -42,7 +42,9 @@ export const CONFERIR_APOS_MS = (parseInt(process.env.ASAAS_CONFERIR_APOS_S, 10)
 export function valorMinimoEad(order) {
   const n = Number(order.parcelas) || 1;
   const v = Number(order.valor);
-  return n > 1 ? Math.floor((v / n) * 100) / 100 - 0.01 : v;
+  // Parcelado: a parcela arredondada para baixo, menos 1 centavo (o Asaas pode jogar o
+  // centavo da divisão em qualquer parcela). Em centavos inteiros, sem erro de ponto flutuante.
+  return n > 1 ? (Math.floor((v / n) * 100) - 1) / 100 : v;
 }
 
 // ── E-mail de matrícula = recibo (transacional) ──
