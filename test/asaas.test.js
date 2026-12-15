@@ -79,3 +79,98 @@ test('evento desconhecido não vira estado', () => {
   assert.equal(r.libera, false);
   assert.equal(r.revoga, false);
 });
+
+// ── Pagamento à prova de falha (13/12/2026) ─────────────────────────────────
+import { parcelasCartaoEad, conferirWebhookAsaas, EVENTOS_WEBHOOK, modoChave, retornoRecusado } from '../ead/asaas.js';
+import { statusDoResultado, produtoDaReferencia, MAX_TENTATIVAS } from '../ead/asaas-eventos.js';
+
+// fetch falso que responde por rota; devolve a lista de chamadas.
+async function comAsaasFalso(rotas, fn) {
+  const original = globalThis.fetch, antes = process.env.ASAAS_API_KEY;
+  process.env.ASAAS_API_KEY = '$aact_hmlg_teste';
+  const chamadas = [];
+  globalThis.fetch = async (url, opts = {}) => {
+    const corpo = opts.body ? JSON.parse(opts.body) : null;
+    chamadas.push({ url: String(url), metodo: opts.method || 'GET', corpo, idem: opts.headers?.['access-token-idempotency'] });
+    const r = rotas(String(url), opts.method || 'GET', corpo, chamadas.length);
+    return { ok: r.status < 400, status: r.status, json: async () => r.body };
+  };
+  try { return { r: await fn(), chamadas }; } finally {
+    globalThis.fetch = original;
+    if (antes === undefined) delete process.env.ASAAS_API_KEY; else process.env.ASAAS_API_KEY = antes;
+  }
+}
+
+test('parcelas do curso: sem juros, parcela mínima de R$ 50, até 6x', () => {
+  const p = parcelasCartaoEad(297);
+  assert.equal(p.length, 5);                           // 297 / 50 = 5,9 → 5x
+  assert.deepEqual(p[0], { parcelas: 1, valorParcela: 297, total: 297 });
+  assert.equal(p[2].valorParcela, 99);
+  assert.ok(p.every(o => o.total === 297), 'total sempre igual ao preço (sem juros, sem preço novo)');
+  assert.equal(parcelasCartaoEad(997).length, 6);
+  assert.equal(parcelasCartaoEad(49).length, 1);
+  assert.equal(parcelasCartaoEad(997, 1).length, 1);    // EAD_PARCELAS_MAX=1 desliga
+  assert.deepEqual(parcelasCartaoEad(0), []);
+});
+
+test('cobrança do curso parcelada manda totalValue (o Asaas acerta os centavos)', async () => {
+  const req = await corpoEnviado({ customerId: 'cus_1', valor: 297, descricao: 'Curso', orderId: 9, billingType: 'CREDIT_CARD', parcelas: 3 });
+  assert.equal(req.body.installmentCount, 3);
+  assert.equal(req.body.totalValue, 297);
+  assert.equal(req.body.installmentValue, undefined);
+  assert.equal(req.body.value, undefined);
+});
+
+test('volta ao site: cartão e boleto levam callback.successUrl; Pix não', async () => {
+  const card = await corpoEnviado({ customerId: 'c', valor: 100, orderId: 1, billingType: 'CREDIT_CARD', retorno: 'https://anderstech.net/ead/checkout/sucesso?pedido=1' });
+  assert.deepEqual(card.body.callback, { successUrl: 'https://anderstech.net/ead/checkout/sucesso?pedido=1', autoRedirect: true });
+  const pix = await corpoEnviado({ customerId: 'c', valor: 100, orderId: 1, billingType: 'PIX', retorno: 'https://anderstech.net/x' });
+  assert.equal(pix.body.callback, undefined);
+});
+
+test('volta ao site recusada pelo Asaas (domínio não cadastrado): a cobrança sai sem callback', async () => {
+  const { r, chamadas } = await comAsaasFalso((url, m, corpo) => corpo?.callback
+    ? { status: 400, body: { errors: [{ description: 'O domínio da URL de sucesso não está cadastrado' }] } }
+    : { status: 200, body: { id: 'pay_9', invoiceUrl: 'https://x/i/pay_9' } },
+  () => criarCobranca({ customerId: 'c', valor: 100, orderId: 7, billingType: 'BOLETO', retorno: 'https://anderstech.net/x' }));
+  assert.equal(r.id, 'pay_9');
+  assert.equal(chamadas.length, 2);
+  assert.equal(chamadas[1].corpo.callback, undefined);
+  assert.notEqual(chamadas[0].idem, chamadas[1].idem, 'a 2ª tentativa precisa de outra chave de idempotência');
+  assert.ok(retornoRecusado.em && /domínio/.test(retornoRecusado.motivo));
+});
+
+test('conferência do webhook: aponta URL, fila interrompida e eventos faltando; só lê sem a flag', async () => {
+  const url = 'https://anderstech.net/ead/api/webhook/asaas';
+  const { r, chamadas } = await comAsaasFalso(() => ({ status: 200, body: { data: [
+    { id: 'wh_1', url, enabled: true, interrupted: true, apiVersion: 3, hasAuthToken: true, events: ['PAYMENT_RECEIVED'] },
+  ] } }), () => conferirWebhookAsaas({ appUrl: 'https://anderstech.net', token: 'tok', autoconfig: false }));
+  assert.equal(r.ok, false);
+  assert.ok(r.problemas.some(p => /INTERROMPIDA/.test(p)));
+  assert.ok(r.problemas.some(p => /PAYMENT_CONFIRMED/.test(p)));
+  assert.equal(r.acao, null);
+  assert.ok(chamadas.every(c => c.metodo === 'GET'), 'sem a flag, nada é alterado no Asaas');
+  assert.equal(r.modo, 'sandbox');
+});
+
+test('conferência do webhook: com ASAAS_AUTOCONFIG_WEBHOOK cria o webhook que falta', async () => {
+  const { r, chamadas } = await comAsaasFalso((u, m) => m === 'GET' ? { status: 200, body: { data: [] } } : { status: 200, body: { id: 'wh_novo' } },
+    () => conferirWebhookAsaas({ appUrl: 'https://anderstech.net', token: 'tok', autoconfig: true }));
+  assert.equal(r.acao, 'criado');
+  const post = chamadas.find(c => c.metodo === 'POST');
+  assert.equal(post.corpo.url, 'https://anderstech.net/ead/api/webhook/asaas');
+  assert.deepEqual([...post.corpo.events].sort(), [...EVENTOS_WEBHOOK].sort());
+  assert.equal(post.corpo.authToken, 'tok');
+});
+
+test('modo da chave e livro de eventos', () => {
+  assert.equal(modoChave('$aact_prod_x'), 'producao');
+  assert.equal(modoChave(''), 'ausente');
+  assert.equal(produtoDaReferencia('ead-order-3'), 'ead');
+  assert.equal(produtoDaReferencia('cons-pedido-3'), 'consultoria');
+  assert.equal(produtoDaReferencia('outra'), null);
+  assert.equal(statusDoResultado('liberado'), 'processado');
+  assert.equal(statusDoResultado('ja_aprovado'), 'ignorado');
+  assert.equal(statusDoResultado('nao_conferiu'), 'nao_conferiu');
+  assert.ok(MAX_TENTATIVAS >= 3);
+});
