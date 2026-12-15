@@ -1599,6 +1599,12 @@ router.get('/ead/curso/:slug', async (req, res) => {
     if (!existsSync(filePath)) return res.redirect('/ead/cursos');
     let html = readFileSync(filePath, 'utf8');
 
+    // Slug fora do formato também respondia 200 com o HTML genérico (o rastreio de
+    // links de 13/12/2026 achou /ead/curso/'+c.slug+' indexável): 404 de fato.
+    if (sql && !/^[a-z0-9-]{2,80}$/.test(req.params.slug)) {
+      return res.status(404).type('html').send(injectShared(
+        readFileSync(join(dirname(__dirname), 'pages', '404.html'), 'utf8'), req.path));
+    }
     if (sql && /^[a-z0-9-]{2,80}$/.test(req.params.slug)) {
       // preco_original, publico e prerequisito só apareciam depois do JavaScript.
       const rows = await sql`

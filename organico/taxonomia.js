@@ -43,6 +43,12 @@ const ROTAS = [
   [/^\/norma-iso-9001/, 'norma', 'requisitos', 'requisitos iso 9001'],
   [/^\/iscas/, 'isca', 'iso-9001', 'modelo iso 9001'],
   [/^\/glossario/, 'glossario', 'glossario', 'glossário qualidade'],
+  // Artigos e comparativos de 13/12/2026: cluster próprio para a isca certa.
+  [/^\/blog\/auditoria-interna-iso-9001-passo-a-passo$/, 'satelite', 'auditoria', 'auditoria interna iso 9001'],
+  [/^\/blog\/analise-critica-pela-direcao-iso-9001$/, 'satelite', 'analise-critica', 'análise crítica pela direção'],
+  [/^\/blog\/indicadores-de-desempenho-iso-9001$/, 'satelite', 'processos', 'indicadores de desempenho iso 9001'],
+  [/^\/auditoria-interna-propria-ou-terceirizada$/, 'comparativo', 'auditoria', 'auditoria interna terceirizada'],
+  [/^\/(curso-iso-9001-ou-consultoria|fazer-iso-9001-sozinho-ou-com-consultoria)$/, 'comparativo', 'iso-9001', 'consultoria iso 9001'],
   [/^\/blog\//, 'satelite', 'iso-9001', 'iso 9001'],
   [/^\/checklist-iso-9001$/, 'modelo', 'iso-9001', 'checklist iso 9001'],
   [/^\/calculadora-roi/, 'ferramenta', 'custo', 'calculadora roi iso 9001'],

@@ -9,6 +9,23 @@ import { classificarRota, iscaDoCluster } from './organico/taxonomia.js';
 import { blocoIsca, barraIscaCelular } from './organico/iscas.js';
 import { blocoCursos, origemCurso } from './ead/catalogo.js';
 import { tabelaServicosHtml, servicosJsonLd, textoPartida, TEXTO_VALOR_HORA } from './consultoria/preco.js';
+import { blocoPrecoERelacionados } from './organico/relacionados.js';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+// ── Versão dos estáticos pelo conteúdo (13/12/2026) ──
+// 46 páginas pediam /styles.css sem versão: cache de 7 dias com revalidação e, depois
+// de um deploy, até 7 dias de CSS velho para quem já visitou. A home pedia
+// styles.css?v=5, número trocado à mão. Agora todo HTML servido pede
+// <arquivo>?v=<hash do conteúdo>, e o servidor responde ?v= como imutável (1 ano).
+// Mudou o arquivo, muda o hash no próximo boot (o deploy reinicia o processo).
+const ESTATICOS = ['styles.css', 'app.js', 'telemetry-client.js'];
+const VERSAO = Object.fromEntries(ESTATICOS.map((f) => {
+  try { return [f, createHash('sha1').update(readFileSync(new URL('./' + f, import.meta.url))).digest('hex').slice(0, 8)]; }
+  catch { return [f, '0']; }
+}));
+const RE_ESTATICO = /(href|src)="\/?(styles\.css|app\.js|telemetry-client\.js)(?:\?v=[^"]*)?"/g;
+export { VERSAO as VERSAO_ESTATICOS };
 
 // ── Google Analytics 4 (gtag.js) ──
 const GTAG_HTML = '<script async src=`https://www.googletagmanager.com/gtag/js?id=${EMPRESA.ga4}`></script>'
@@ -137,6 +154,13 @@ const BREADCRUMB_LABELS = {
   'como-conseguir-certificacao-iso-9001': 'Como conseguir a certificação ISO 9001',
   'iso-9001-para-industrias': 'ISO 9001 para indústrias',
   'erros-certificacao-iso-9001': '5 erros na certificação ISO 9001',
+  // Artigos e comparativos de 13/12/2026
+  'auditoria-interna-iso-9001-passo-a-passo': 'Auditoria interna da ISO 9001: passo a passo',
+  'analise-critica-pela-direcao-iso-9001': 'Análise crítica pela direção na ISO 9001',
+  'indicadores-de-desempenho-iso-9001': 'Indicadores de desempenho na ISO 9001',
+  'curso-iso-9001-ou-consultoria': 'Curso online de ISO 9001 ou consultoria',
+  'fazer-iso-9001-sozinho-ou-com-consultoria': 'ISO 9001 sozinho ou com consultoria',
+  'auditoria-interna-propria-ou-terceirizada': 'Auditoria interna própria ou terceirizada',
   'ead': 'Cursos EAD',
   'glossario': 'Glossário da Qualidade',
   'quanto-custa-auditoria-interna': 'Quanto custa a auditoria interna?',
@@ -455,8 +479,11 @@ export function injectShared(html, urlPath) {
   // ficavam sem nenhum link de WhatsApp (0 links medidos em 13/12/2026). O botão
   // flutuante entra antes do </body>, uma vez só.
   const fabEad = SEM_FOOTER_COM_FAB.test(urlPath || '') && !/class="wa-fab"/.test(html) && !html.includes('<div id="shared-footer"></div>') ? WA_FAB : '';
+  // Caminho até o preço: link de texto para /contratar e posts do mesmo assunto
+  // (organico/relacionados.js). Vem antes da isca para ficar colado no conteúdo.
+  const proximo = blocoPrecoERelacionados(urlPath, html);
   return base
-    .replace('<div id="shared-footer"></div>', cursos + isca.fim + '<div id="shared-footer"></div>' + isca.barra)
+    .replace('<div id="shared-footer"></div>', proximo + cursos + isca.fim + '<div id="shared-footer"></div>' + isca.barra)
     .replace('</head>', '<link rel="apple-touch-icon" href="/assets/favicon.png">'
       + metasTelemetria(urlPath, html) + breadcrumb
       // GA4 primeiro: define gtag() e o consent default antes de qualquer hit.
@@ -518,5 +545,6 @@ export function injectShared(html, urlPath) {
       ? `<span class="tag" style="color:#16a34a">Lançamento — acesso gratuito até ${PROMO.fimCurto}</span>`
       : '')
     .replace(/__PROMO_FIM_CURTO__/g, PROMO.fimCurto)
-    .replace(/__PROMO_FIM_LONGO__/g, PROMO.fimLongo);
+    .replace(/__PROMO_FIM_LONGO__/g, PROMO.fimLongo)
+    .replace(RE_ESTATICO, (_m, attr, f) => `${attr}="/${f}?v=${VERSAO[f]}"`);
 }

@@ -181,4 +181,25 @@ console.log(`\nOriginais somados:              ${kb(totalOriginal)}`);
 console.log(`O que a página baixa agora (2x): ${kb(totalBaixado)}`);
 console.log(`Orçamento ${kb(ORCAMENTO_BYTES)}  →  ${totalBaixado < ORCAMENTO_BYTES ? 'DENTRO' : 'ESTOUROU'}`);
 
+// ── Fotos da home (13/12/2026) ───────────────────────────────────────────────
+// Aqui o WebP ganha (fotografia): a auditoria de 13/12/2026 mediu 301 KB de JPEG
+// nas 5 fotos da home. Gera <base>.webp com no máximo 800 px de largura (o dobro
+// do maior espaço em que aparecem) e só grava se ficar menor que o JPEG. O <img>
+// da home aponta direto para o .webp (todo navegador atual lê WebP); o JPEG fica
+// no repositório como original.
+const FOTOS = ['FOTO_PERFIL_NOVA', 'blog-01', 'blog-02', 'blog-03', 'blog-04'];
+let fotosJpg = 0, fotosWebp = 0;
+console.log('\nfotos da home:');
+for (const base of FOTOS) {
+  const origem = join(ASSETS, base + '.jpg');
+  if (!existsSync(origem)) continue;
+  const buf = await sharp(origem).resize({ width: 800, withoutEnlargement: true }).webp({ quality: 75, effort: 6 }).toBuffer();
+  const jpg = statSync(origem).size;
+  const vence = buf.length < jpg;
+  if (vence && !CHECAR) writeFileSync(join(ASSETS, base + '.webp'), buf);
+  fotosJpg += jpg; fotosWebp += vence ? buf.length : jpg;
+  console.log(`  ${base}  jpg ${kb(jpg).padStart(8)}  webp ${kb(buf.length).padStart(8)}${vence ? '  ← publicado' : ''}`);
+}
+console.log(`  total: ${kb(fotosJpg)} → ${kb(fotosWebp)}`);
+
 if (totalBaixado >= ORCAMENTO_BYTES) process.exitCode = 1;

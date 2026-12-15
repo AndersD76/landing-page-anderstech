@@ -13,8 +13,9 @@ const CORE_URLS = [
 
   // Blog
   ['/blog', '2026-06-06', 'weekly', '0.8'],
-  // canonical deste post aponta para /quanto-custa-certificacao-iso (consolidação)
-  // ['/blog/quanto-custa-certificacao-iso-9001', '2026-07-12', 'monthly', '0.8'],
+  // 13/12/2026: o post voltou a ser canônico de si mesmo (o Google já o tratava
+  // assim e é a URL com mais impressões de "quanto custa ISO 9001").
+  ['/blog/quanto-custa-certificacao-iso-9001', '2026-12-13', 'monthly', '0.9'],
   ['/blog/pbqp-h-o-que-e-para-que-serve', '2026-06-06', 'monthly', '0.8'],
   ['/blog/iso-9001-vale-a-pena-para-metalurgica', '2026-06-06', 'monthly', '0.8'],
   ['/blog/como-reduzir-retrabalho-na-producao', '2026-06-06', 'monthly', '0.8'],
@@ -22,6 +23,9 @@ const CORE_URLS = [
   ['/blog/como-conseguir-certificacao-iso-9001', '2026-06-08', 'monthly', '0.9'],
   ['/blog/iso-9001-para-industrias', '2026-06-08', 'monthly', '0.8'],
   ['/blog/erros-certificacao-iso-9001', '2026-06-08', 'monthly', '0.8'],
+  ['/blog/auditoria-interna-iso-9001-passo-a-passo', '2026-12-13', 'monthly', '0.8'],
+  ['/blog/analise-critica-pela-direcao-iso-9001', '2026-12-13', 'monthly', '0.8'],
+  ['/blog/indicadores-de-desempenho-iso-9001', '2026-12-13', 'monthly', '0.8'],
 
   // SEO Regional
   ['/consultoria-iso-9001-passo-fundo', '2026-07-12', 'monthly', '0.9'],
@@ -62,6 +66,11 @@ const CORE_URLS = [
   ['/quanto-tempo-implantar-iso-9001', '2026-06-06', 'monthly', '0.7'],
   ['/diferenca-iso-9001-vs-bpm', '2026-06-06', 'monthly', '0.7'],
 
+  // Comparativos (13/12/2026): só informação verificável, sem citar concorrente
+  ['/curso-iso-9001-ou-consultoria', '2026-12-13', 'monthly', '0.8'],
+  ['/fazer-iso-9001-sozinho-ou-com-consultoria', '2026-12-13', 'monthly', '0.8'],
+  ['/auditoria-interna-propria-ou-terceirizada', '2026-12-13', 'monthly', '0.8'],
+
   // Ferramentas
   ['/calculadora-roi-certificacao', '2026-07-12', 'monthly', '0.7'],
   ['/checklist-iso-9001', '2026-06-06', 'monthly', '0.7'],
@@ -75,8 +84,8 @@ const CORE_URLS = [
   ['/ead/curso/gestao-processos-indicadores', '2026-12-08', 'monthly', '0.9'],
   ['/ead/curso/5s-pratica-industrial', '2026-12-08', 'monthly', '0.9'],
 
-  // Glossário (índice)
-  ['/glossario', GLOSSARIO_LASTMOD, 'weekly', '0.8'],
+  // O índice do glossário fica só na parte "glossario" (GLOSSARIO_INDICE): estava
+  // aqui também e saía duas vezes no índice do sitemap.
 
   // Termos de uso e política de privacidade NÃO entram: as duas páginas têm
   // `noindex`, e oferecê-las no sitemap era mandar o Google indexar o que a
@@ -87,9 +96,12 @@ const CORE_URLS = [
 // As URLs do PBQP-H vêm dos MESMOS dados que renderizam as páginas, nunca de
 // lista à mão: município abaixo do gate não é oferecido ao Google, e some do
 // sitemap sozinho quando a carga seguinte o derrubar.
+const GLOSSARIO_INDICE = ['/glossario', GLOSSARIO_LASTMOD, 'weekly', '0.8'];
+
 export function buildSitemap(casesUrls, pbqphUrls) {
   const urls = [
     ...CORE_URLS,
+    GLOSSARIO_INDICE,
     ...TERMOS.map(t => [`/glossario/${t.slug}`, GLOSSARIO_LASTMOD, 'monthly', '0.6']),
     ...(pbqphUrls || []),
     ...(casesUrls || []),
@@ -107,7 +119,7 @@ export function buildSitemap(casesUrls, pbqphUrls) {
 export function partesSitemap(casesUrls, pbqphUrls, motorUrls = []) {
   const partes = {
     principal: CORE_URLS,
-    glossario: [['/glossario', GLOSSARIO_LASTMOD, 'weekly', '0.8'], ...TERMOS.map(t => [`/glossario/${t.slug}`, GLOSSARIO_LASTMOD, 'monthly', '0.6'])],
+    glossario: [GLOSSARIO_INDICE, ...TERMOS.map(t => [`/glossario/${t.slug}`, GLOSSARIO_LASTMOD, 'monthly', '0.6'])],
     pbqph: pbqphUrls || [],
     cases: casesUrls || [],
   };
@@ -134,5 +146,5 @@ export function xmlIndice(partes) {
 }
 
 export function sitemapUrlCount() {
-  return CORE_URLS.length + TERMOS.length;
+  return CORE_URLS.length + 1 + TERMOS.length;
 }

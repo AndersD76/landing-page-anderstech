@@ -222,7 +222,7 @@ fetch('/api/iscas/${esc(i.id)}',{method:'POST',headers:{'Content-Type':'applicat
       titulo: 'Daniel Anders, Consultor ISO 9001 e PBQP-H', canonical: '/autor/daniel-anders', rota: '/autor/daniel-anders',
       descricao: 'Daniel Anders é engenheiro eletricista e consultor de ISO 9001 e PBQP-H desde 2004, em Passo Fundo/RS. Autor dos guias da Anders Tech.',
       corpo: `<section class="og-h"><div class="w"><h1>Daniel Anders</h1><p>Engenheiro eletricista · Consultor ISO 9001 e PBQP-H · desde 2004</p></div></section>
-<div class="og-m"><img src="/assets/FOTO_PERFIL_NOVA.jpg" alt="Daniel Anders" width="200" height="200" loading="lazy" style="border-radius:8px;float:right;margin:0 0 12px 16px;max-width:40%">
+<div class="og-m"><img src="/assets/FOTO_PERFIL_NOVA.webp" alt="Daniel Anders" width="200" height="200" loading="lazy" style="border-radius:8px;float:right;margin:0 0 12px 16px;max-width:40%">
 <p>Daniel Anders atua como consultor desde 2004 e conduz a Anders Tech, em Passo Fundo (RS), com foco em ISO 9001 e PBQP-H para indústrias e construtoras a até 300 km da cidade.</p>
 <p>É o autor responsável pelas páginas de referência do site: os <a href="/norma-iso-9001">requisitos da ISO 9001 explicados</a>, o <a href="/iso-9001-2026">guia da ISO 9001:2026</a>, o <a href="/dados/pbqp-h">panorama do PBQP-H</a> e o <a href="/glossario">glossário da qualidade</a>. Como o conteúdo é produzido está na <a href="/politica-editorial">política editorial</a>.</p>
 <p>Contato: <a href="https://wa.me/5554999648368?text=${encodeURIComponent('Olá! Vim pela página Daniel Anders (/autor/daniel-anders)')}">WhatsApp</a> · <a href="/sobre">sobre a empresa</a></p></div>`,
