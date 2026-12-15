@@ -35,3 +35,16 @@ export const EMPRESA = {
 export function waLink(texto) {
   return `https://wa.me/${EMPRESA.whatsapp}?text=${encodeURIComponent(texto)}`;
 }
+
+/**
+ * Link do WhatsApp com a origem legível e a UTM (regras 1 e 2 do CLAUDE.md), no
+ * mesmo formato que o telemetry-client monta no navegador. Sai pronto do
+ * servidor: o botão funciona sem JavaScript e a mensagem já diz de onde a pessoa
+ * veio. `rota` é o caminho da página ("/ead/curso/x"), `origem` o nome legível.
+ */
+export function waOrigem(rota, origem) {
+  const r = rota || '/';
+  const campanha = r === '/' ? 'home' : r.replace(/^\//, '').replace(/\//g, '_');
+  return waLink(`Olá! Vim pela página ${origem} (${r})`)
+    + '&utm_source=anderstech&utm_medium=whatsapp&utm_campaign=' + encodeURIComponent(campanha);
+}

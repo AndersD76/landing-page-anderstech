@@ -70,6 +70,21 @@
 .ct-escopo ul{margin:0;padding-left:18px;font-size:14px;line-height:1.5;list-style:disc}
 .ct-escopo li{margin:3px 0}
 .ct-opcoes label{white-space:nowrap}
+/* 13/12/2026: garantia ao lado do botão, tabela de preço de partida e "quem executa" (sem JS). */
+.ct-garantia{margin-top:12px;font-size:.9rem;line-height:1.5;color:#14532d;background:#ecfdf3;border-left:3px solid #16a34a;padding:10px 12px}
+.ct-garantia a{color:#14532d;font-weight:600}
+.ct-hero .ct-partida{margin-top:14px;color:#fff;font-weight:600}
+.ct-tabela,.ct-quem{max-width:1100px;margin:0 auto;padding:8px 16px 32px}
+.ct-tabela h2,.ct-quem h2{margin:0 0 10px;color:#0b1730}
+.ct-tabela p{color:#46577a;line-height:1.6;max-width:820px}
+.ct-tabela-rolagem{overflow-x:auto;margin:14px 0}
+.ct-tabela table{border-collapse:collapse;width:100%;min-width:560px;background:#fff;font-size:.93rem}
+.ct-tabela th,.ct-tabela td{text-align:left;padding:10px 12px;border-bottom:1px solid #e1e6ef;vertical-align:top}
+.ct-tabela thead th{background:#0b1730;color:#fff;font-weight:600}
+.ct-tabela tbody th{font-weight:600;color:#16233f}
+.ct-tabela td a{color:#203864;font-weight:600}
+.ct-tabela-nota{font-size:.88rem}
+.ct-quem p{color:#46577a;line-height:1.6;max-width:820px}
 /* Celular: o preço vem logo depois de serviço e empresa, não no fim do formulário. */
 @media(max-width:860px){
   .ct-main{display:flex;flex-direction:column;gap:0}
@@ -87,6 +102,8 @@
     <div class="tag">Contratação online</div>
     <h1>Contrate a consultoria com o preço na hora</h1>
     <p>Escolha o serviço, informe o porte e a cidade da empresa e veja o valor. Aceite o contrato e pague por Pix, cartão ou boleto. A Anders Tech entra em contato em até 2 dias úteis depois do pagamento.</p>
+    <p class="ct-partida">__VALOR_HORA__ por hora de consultoria. Auditoria interna a partir de __PRECO_PARTIDA_auditoria-interna__; implantação da ISO 9001 a partir de __PRECO_PARTIDA_iso-9001__. <a href="#precos-servicos" style="color:#fff">Ver todos os preços</a></p>
+    <noscript><p class="ct-partida">Sem JavaScript a calculadora não abre: veja o preço de partida na tabela abaixo e contrate pelo <a href="__WA_HREF__" style="color:#fff">WhatsApp</a>.</p></noscript>
   </div>
 </section>
 
@@ -158,6 +175,9 @@
     <section class="ct-card" id="cardResumo">
       <h2>Preço</h2>
       <div id="resumoVazio" class="sub">Escolha o serviço, a cidade e o número de funcionários.</div>
+      <!-- NOTA: a garantia é a cláusula 9 do contrato (consultoria/contrato.js); se o
+           contrato mudar, test/oferta.test.js quebra e este texto muda junto. -->
+      <p class="ct-garantia" data-garantia>Garantia de arrependimento: 7 dias depois do aceite para desistir, com devolução integral, se nenhuma atividade tiver sido feita a seu pedido (<a href="/contrato-consultoria" target="_blank" rel="noopener">cláusula 9 do contrato</a>).</p>
       <div id="resumo" class="ct-oculto">
         <div class="total" id="total"></div>
         <div class="sub" id="totalSub"></div>
@@ -186,11 +206,20 @@
 
       <button class="ct-btn" id="btnContratar" disabled>Contratar e pagar</button>
       <a class="ct-btn wa ct-oculto" id="btnWa" href="#" target="_blank" rel="noopener">Contratar pelo WhatsApp</a>
+      <p class="ct-garantia" data-garantia>7 dias para desistir depois do aceite, com devolução integral, se nenhuma atividade tiver sido feita a seu pedido (cláusula 9). Pagamento processado pelo Asaas.</p>
       <p class="ct-erro" id="erroPedido"></p>
       <div id="resultado"></div>
     </section>
   </aside>
 </main>
+
+<div id="ct-tabela-servicos"></div>
+<div id="ct-servicos-jsonld"></div>
+
+<section class="ct-quem" aria-labelledby="ct-quem-tit">
+  <h2 id="ct-quem-tit">Quem executa</h2>
+  <p>A Anders Consultoria em Gestão Empresarial Ltda (Anders Tech), de Passo Fundo/RS, conduzida por Daniel Anders, engenheiro eletricista e consultor desde 2004. É ele quem assina o contrato pela empresa. As visitas presenciais e o trabalho remoto seguem o cronograma combinado na reunião de início.</p>
+</section>
 
 <!-- 01/12/2026: objeções respondidas na própria página (antes sem FAQ nem garantia).
      Tudo vem do contrato (consultoria/contrato.js) e das regras de preço (consultoria/preco.js). -->
@@ -203,6 +232,14 @@
   <details><summary>Vocês atendem a minha cidade?</summary><p>Atendemos empresas a até 300 km de Passo Fundo pela estrada. A calculadora acima já considera a distância.</p></details>
   <details><summary>Recebo o contrato?</summary><p>Sim. Você lê e aceita o contrato antes de pagar, e o contrato preenchido chega por e-mail depois da confirmação do pagamento.</p></details>
   <details><summary>Dá para usar o desconto do Sebrae?</summary><p>Sim, contratando pela plataforma Unio do Sebrae, conforme os critérios do Sebrae. Veja como funciona em <a href="/unio">Unio Sebrae</a>.</p></details>
+  <!-- REVISAR: perguntas de 13/12/2026 (teste do cliente cético). Respostas tiradas do contrato. -->
+  <details><summary>Emite nota fiscal?</summary><p>Sim. A nota fiscal de serviço é emitida pela Anders Consultoria em Gestão Empresarial Ltda depois da confirmação de cada pagamento, em nome da empresa contratante (cláusula 4 do contrato).</p></details>
+  <details><summary>Por que pedem o CNPJ da empresa e o CPF de quem assina?</summary><p>O CNPJ identifica a empresa contratante no contrato, na nota fiscal e na cobrança do Asaas. O CPF identifica a pessoa que aceita o contrato em nome da empresa. Os dados servem só para executar o contrato, emitir a nota e cumprir obrigações legais (cláusula 10 e Política de Privacidade).</p></details>
+  <details><summary>Quem executa o trabalho?</summary><p>A Anders Tech, conduzida por Daniel Anders, engenheiro eletricista e consultor desde 2004, que assina o contrato pela empresa. Ao fim de cada visita ou etapa você recebe as horas usadas e as pendências (cláusula 6).</p></details>
+  <details><summary>Vocês garantem a certificação?</summary><p>Não, e ninguém pode garantir: quem certifica é o organismo certificador escolhido e contratado pela sua empresa. A consultoria prepara a empresa para a auditoria (cláusula 8 do contrato).</p></details>
+  <details><summary>Quanto tempo dura o projeto?</summary><p>As horas contratadas são usadas em até 12 meses a partir do primeiro pagamento, no cronograma definido na reunião de início, feita em até 2 dias úteis depois da confirmação do pagamento (cláusula 5).</p></details>
+  <details><summary>O pagamento é seguro?</summary><p>O pagamento é processado pelo Asaas, plataforma de cobrança usada pela Anders Tech. No cartão e no boleto você paga na página do Asaas: o site da Anders Tech não recebe nem guarda o número do cartão.</p></details>
+  <details><summary>Com quem eu falo durante o projeto?</summary><p>Com a Anders Tech, pelo WhatsApp (54) 99964-8368 ou pelo e-mail do contrato. O cronograma e qualquer ajuste ficam registrados por e-mail ou WhatsApp (cláusula 5).</p></details>
   <p style="color:#5b6577;font-size:.9rem;margin-top:14px">Anders Consultoria em Gestão Empresarial Ltda · CNPJ 42.073.416/0001-80 · Passo Fundo/RS</p>
 </section>
 <style>.ct-faq details{border:1px solid #e1e6ef;background:#fff;padding:12px 16px;margin-bottom:8px}.ct-faq summary{font-weight:600;cursor:pointer}.ct-faq details p{margin:8px 0 0;line-height:1.6;color:#46577a}</style>
@@ -213,7 +250,14 @@
 {"@type":"Question","name":"E se eu desistir?","acceptedAnswer":{"@type":"Answer","text":"Você pode desistir em até 7 dias após o aceite, com devolução integral do valor pago, desde que nenhuma atividade tenha sido feita a seu pedido nesse período. As regras completas estão na cláusula 9 do contrato."}},
 {"@type":"Question","name":"Vocês atendem a minha cidade?","acceptedAnswer":{"@type":"Answer","text":"Atendemos empresas a até 300 km de Passo Fundo pela estrada. A calculadora acima já considera a distância."}},
 {"@type":"Question","name":"Recebo o contrato?","acceptedAnswer":{"@type":"Answer","text":"Sim. Você lê e aceita o contrato antes de pagar, e o contrato preenchido chega por e-mail depois da confirmação do pagamento."}},
-{"@type":"Question","name":"Dá para usar o desconto do Sebrae?","acceptedAnswer":{"@type":"Answer","text":"Sim, contratando pela plataforma Unio do Sebrae, conforme os critérios do Sebrae."}}]}</script>
+{"@type":"Question","name":"Dá para usar o desconto do Sebrae?","acceptedAnswer":{"@type":"Answer","text":"Sim, contratando pela plataforma Unio do Sebrae, conforme os critérios do Sebrae. Veja como funciona em Unio Sebrae."}},
+{"@type":"Question","name":"Emite nota fiscal?","acceptedAnswer":{"@type":"Answer","text":"Sim. A nota fiscal de serviço é emitida pela Anders Consultoria em Gestão Empresarial Ltda depois da confirmação de cada pagamento, em nome da empresa contratante (cláusula 4 do contrato)."}},
+{"@type":"Question","name":"Por que pedem o CNPJ da empresa e o CPF de quem assina?","acceptedAnswer":{"@type":"Answer","text":"O CNPJ identifica a empresa contratante no contrato, na nota fiscal e na cobrança do Asaas. O CPF identifica a pessoa que aceita o contrato em nome da empresa. Os dados servem só para executar o contrato, emitir a nota e cumprir obrigações legais (cláusula 10 e Política de Privacidade)."}},
+{"@type":"Question","name":"Quem executa o trabalho?","acceptedAnswer":{"@type":"Answer","text":"A Anders Tech, conduzida por Daniel Anders, engenheiro eletricista e consultor desde 2004, que assina o contrato pela empresa. Ao fim de cada visita ou etapa você recebe as horas usadas e as pendências (cláusula 6)."}},
+{"@type":"Question","name":"Vocês garantem a certificação?","acceptedAnswer":{"@type":"Answer","text":"Não, e ninguém pode garantir: quem certifica é o organismo certificador escolhido e contratado pela sua empresa. A consultoria prepara a empresa para a auditoria (cláusula 8 do contrato)."}},
+{"@type":"Question","name":"Quanto tempo dura o projeto?","acceptedAnswer":{"@type":"Answer","text":"As horas contratadas são usadas em até 12 meses a partir do primeiro pagamento, no cronograma definido na reunião de início, feita em até 2 dias úteis depois da confirmação do pagamento (cláusula 5)."}},
+{"@type":"Question","name":"O pagamento é seguro?","acceptedAnswer":{"@type":"Answer","text":"O pagamento é processado pelo Asaas, plataforma de cobrança usada pela Anders Tech. No cartão e no boleto você paga na página do Asaas: o site da Anders Tech não recebe nem guarda o número do cartão."}},
+{"@type":"Question","name":"Com quem eu falo durante o projeto?","acceptedAnswer":{"@type":"Answer","text":"Com a Anders Tech, pelo WhatsApp (54) 99964-8368 ou pelo e-mail do contrato. O cronograma e qualquer ajuste ficam registrados por e-mail ou WhatsApp (cláusula 5)."}}]}</script>
 
 <div id="shared-footer"></div>
 

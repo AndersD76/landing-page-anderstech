@@ -160,3 +160,72 @@ export function opcoesPagamento(preco) {
 export function opcaoEscolhida(preco, metodo, parcelas) {
   return opcoesPagamento(preco).find((o) => o.metodo === metodo && o.parcelas === Number(parcelas)) || null;
 }
+
+// ── Preço de partida, sem JavaScript (13/12/2026) ──────────────────────────────
+// O /contratar só mostrava preço depois do JavaScript calcular: o HTML do servidor
+// tinha 191 palavras e nenhum valor. A tabela abaixo sai no primeiro byte, da
+// MESMA regra de cima: o preço de partida é o da menor faixa (até 20 funcionários,
+// até 50 km de Passo Fundo, sem projeto), ou seja, horas × R$ 180 sem acréscimo.
+
+/** Menor preço possível do serviço (por mês, no serviço mensal). */
+export function precoDePartida(servico) {
+  return servico.horas * VALOR_HORA;
+}
+
+const SITE = 'https://anderstech.net';
+const brl = (v) => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const escH = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/** "R$ 2.880" (ou "R$ 2.880 por mês"): preço de partida em texto, para as páginas. */
+export function textoPartida(slug) {
+  const s = servicoPorSlug(slug);
+  if (!s) return null;
+  return brl(precoDePartida(s)) + (s.tipo === 'mensal' ? ' por mês' : '');
+}
+export const TEXTO_VALOR_HORA = brl(VALOR_HORA);
+
+/** Tabela "a partir de" de todos os serviços, para o /contratar. */
+export function tabelaServicosHtml() {
+  const linhas = SERVICOS.map((s) => {
+    const mensal = s.tipo === 'mensal';
+    const horas = mensal ? `${s.horas} h por mês, contrato de ${s.prazos.join(' ou ')} meses` : `${s.horas} h`;
+    const preco = brl(precoDePartida(s)) + (mensal ? ' por mês' : '');
+    return `<tr><th scope="row">${escH(s.nome)}</th><td>${horas}</td><td><b>${preco}</b></td>`
+      + `<td><a href="/contratar?servico=${escH(s.slug)}#cardServico" data-cta-produto="contratar-tabela-${escH(s.slug)}">Calcular para a minha empresa</a></td></tr>`;
+  }).join('');
+  return '<section class="ct-tabela" id="precos-servicos" aria-labelledby="ct-tabela-tit">'
+    + '<h2 id="ct-tabela-tit">Preço de partida de cada serviço</h2>'
+    + `<p>O preço é a carga horária × ${brl(VALOR_HORA)} por hora. O valor abaixo é o de empresa com até 20 funcionários, a até 50 km de Passo Fundo e sem projeto do produto. `
+    + 'Os acréscimos se somam: '
+    + `${FAIXAS_FUNCIONARIOS.filter(f => f.pct).map(f => `+${f.pct}% para ${f.rotulo.replace('funcionários', 'func.')}`).join(', ')}; `
+    + `${FAIXAS_DISTANCIA.filter(f => f.pct).map(f => `+${f.pct}% para ${f.rotulo.replace(' de Passo Fundo', '')}`).join(', ')}; `
+    + `+${PCT_PROJETO}% se a empresa projeta o produto (só ISO 9001 e PBQP-H). Atendemos até ${DISTANCIA_MAXIMA} km de Passo Fundo pela estrada.</p>`
+    + '<div class="ct-tabela-rolagem"><table><thead><tr><th scope="col">Serviço</th><th scope="col">Carga horária</th><th scope="col">A partir de</th><th scope="col"></th></tr></thead>'
+    + `<tbody>${linhas}</tbody></table></div>`
+    + '<p class="ct-tabela-nota">Pix à vista; cartão ou boleto em até 12x (1x sem juros; de 2x a 12x com juros de 2% ao mês). A manutenção mensal é paga em parcelas iguais, sem juros. Não inclui as taxas da certificadora.</p>'
+    + '</section>';
+}
+
+/** OfferCatalog (schema.org) com o preço de partida de cada serviço. */
+export function servicosJsonLd() {
+  return {
+    '@context': 'https://schema.org', '@type': 'OfferCatalog',
+    name: 'Consultoria Anders Tech: preço por hora de consultoria',
+    url: `${SITE}/contratar`,
+    itemListElement: SERVICOS.map((s) => ({
+      '@type': 'Offer',
+      url: `${SITE}/contratar?servico=${s.slug}`,
+      priceCurrency: 'BRL',
+      priceSpecification: {
+        '@type': s.tipo === 'mensal' ? 'UnitPriceSpecification' : 'PriceSpecification',
+        minPrice: precoDePartida(s), priceCurrency: 'BRL',
+        ...(s.tipo === 'mensal' ? { unitText: 'mês', referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON' } } : {}),
+      },
+      itemOffered: {
+        '@type': 'Service', name: s.nome,
+        provider: { '@type': 'Organization', name: 'Anders Tech', url: SITE },
+        areaServed: { '@type': 'GeoCircle', geoMidpoint: { '@type': 'GeoCoordinates', latitude: -28.2622, longitude: -52.4083 }, geoRadius: `${DISTANCIA_MAXIMA} km` },
+      },
+    })),
+  };
+}
