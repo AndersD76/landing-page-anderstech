@@ -23,6 +23,9 @@ const CORE_URLS = [
   ['/blog/como-conseguir-certificacao-iso-9001', '2026-06-08', 'monthly', '0.9'],
   ['/blog/iso-9001-para-industrias', '2026-06-08', 'monthly', '0.8'],
   ['/blog/erros-certificacao-iso-9001', '2026-06-08', 'monthly', '0.8'],
+  ['/blog/auditoria-interna-iso-9001-passo-a-passo', '2026-12-13', 'monthly', '0.8'],
+  ['/blog/analise-critica-pela-direcao-iso-9001', '2026-12-13', 'monthly', '0.8'],
+  ['/blog/indicadores-de-desempenho-iso-9001', '2026-12-13', 'monthly', '0.8'],
 
   // SEO Regional
   ['/consultoria-iso-9001-passo-fundo', '2026-07-12', 'monthly', '0.9'],
@@ -61,6 +64,11 @@ const CORE_URLS = [
   ['/quanto-custa-pbqp-h', '2026-07-12', 'monthly', '0.8'],
   ['/quanto-tempo-implantar-iso-9001', '2026-06-06', 'monthly', '0.7'],
   ['/diferenca-iso-9001-vs-bpm', '2026-06-06', 'monthly', '0.7'],
+
+  // Comparativos (13/12/2026): só informação verificável, sem citar concorrente
+  ['/curso-iso-9001-ou-consultoria', '2026-12-13', 'monthly', '0.8'],
+  ['/fazer-iso-9001-sozinho-ou-com-consultoria', '2026-12-13', 'monthly', '0.8'],
+  ['/auditoria-interna-propria-ou-terceirizada', '2026-12-13', 'monthly', '0.8'],
 
   // Ferramentas
   ['/calculadora-roi-certificacao', '2026-07-12', 'monthly', '0.7'],

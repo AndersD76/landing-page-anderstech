@@ -129,6 +129,13 @@ const BREADCRUMB_LABELS = {
   'como-conseguir-certificacao-iso-9001': 'Como conseguir a certificação ISO 9001',
   'iso-9001-para-industrias': 'ISO 9001 para indústrias',
   'erros-certificacao-iso-9001': '5 erros na certificação ISO 9001',
+  // Artigos e comparativos de 13/12/2026
+  'auditoria-interna-iso-9001-passo-a-passo': 'Auditoria interna da ISO 9001: passo a passo',
+  'analise-critica-pela-direcao-iso-9001': 'Análise crítica pela direção na ISO 9001',
+  'indicadores-de-desempenho-iso-9001': 'Indicadores de desempenho na ISO 9001',
+  'curso-iso-9001-ou-consultoria': 'Curso online de ISO 9001 ou consultoria',
+  'fazer-iso-9001-sozinho-ou-com-consultoria': 'ISO 9001 sozinho ou com consultoria',
+  'auditoria-interna-propria-ou-terceirizada': 'Auditoria interna própria ou terceirizada',
   'ead': 'Cursos EAD',
   'glossario': 'Glossário da Qualidade',
   'quanto-custa-auditoria-interna': 'Quanto custa a auditoria interna?',
