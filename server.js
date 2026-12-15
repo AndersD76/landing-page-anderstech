@@ -203,13 +203,20 @@ app.get('/healthz', async (req, res) => {
   }
 });
 
+// Estático pedido com ?v=N (styles.css?v=…, artigo.css?v=1, fontes) é imutável:
+// mudou o arquivo, sobe o número e a URL muda. Sem ?v= continua 7 dias, porque
+// quem pede sem versão não tem como descobrir a troca (performance, 13/12/2026).
+const IMUTAVEL = 'public, max-age=31536000, immutable';
+function cacheVersionado(req) {
+  return req && req.query && req.query.v ? { immutable: true, maxAge: '365d' } : {};
+}
 const staticOpts = {
   maxAge: '7d',
   setHeaders(res, filePath) {
     // Fontes tem URL versionada (?v=N no @font-face), entao podem ser imutaveis:
     // trocar a fonte = mudar a versao, nao esperar cache expirar.
-    if (/[\\/]fonts[\\/].*\.woff2?$/.test(filePath)) {
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    if (/[\\/]fonts[\\/].*\.woff2?$/.test(filePath) || (res.req && res.req.query && res.req.query.v)) {
+      res.setHeader('Cache-Control', IMUTAVEL);
     } else if (/\.(js|css|png|jpg|jpeg|webp|avif|svg|woff2?)$/.test(filePath)) {
       res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
     }
@@ -228,7 +235,10 @@ app.get(/^\/[A-Za-z0-9._-]+\.(css|js|txt|ico|png|webmanifest)$/, (req, res, next
   // Arquivos soltos na raiz: whitelist explicita + os .txt de verificacao de
   // buscador, que precisam ficar acessiveis pelo nome exato que o servico exige.
   if (ARQUIVOS_PUBLICOS.has(req.path) || /^\/[a-z0-9]{32}\.txt$/.test(req.path)) {
-    return res.sendFile(join(__dirname, req.path.slice(1)), { maxAge: '7d' }, err => err && next());
+    // `root` em vez de caminho absoluto: o `send` recusa (404) caminho absoluto com
+    // pasta iniciada por ponto, e o app rodando de uma git worktree em `.claude/`
+    // deixava /robots.txt e /styles.css em 404 (achado de 13/12/2026).
+    return res.sendFile(req.path.slice(1), { root: __dirname, maxAge: '7d', ...cacheVersionado(req) }, err => err && next());
   }
   next();
 });
