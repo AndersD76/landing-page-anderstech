@@ -208,6 +208,25 @@ test('régua: lead da isca de transição não entra também na régua genérica
   assert.equal(chamadas, 0);
 });
 
+test('lead do checklist antigo (lead_magnet_checklist) com opt-in entra na régua do cluster', async () => {
+  // Crítico de 13/12/2026: 2 dos 3 leads de isca vieram com este source e a régua
+  // nunca era agendada, porque só valia source começando com 'isca_'.
+  const { aoLeadIscaOrganica, iscaDoSource } = await import('../organico/iscas.js');
+  assert.equal(iscaDoSource('lead_magnet_checklist'), 'checklist-iso-9001');
+  assert.equal(iscaDoSource('isca_checklist-auditoria-interna'), 'checklist-auditoria-interna');
+  assert.equal(iscaDoSource('site_form'), null);
+  const agendadas = [];
+  const sqlFalso = (s, ...v) => { if (/INSERT INTO mensagens/.test(s.join('?'))) agendadas.push(v[1]); return Promise.resolve([]); };
+  process.env.REGUA_ATIVA = 'true';
+  try {
+    await aoLeadIscaOrganica(sqlFalso, { leadId: 7, source: 'lead_magnet_checklist', email: 'a@b.com', optin: true });
+    assert.deepEqual(agendadas, ['org-1', 'org-2', 'org-3', 'org-4', 'org-5']);
+    agendadas.length = 0;
+    await aoLeadIscaOrganica(sqlFalso, { leadId: 8, source: 'lead_magnet_checklist', email: 'a@b.com', optin: false });
+    assert.equal(agendadas.length, 0, 'sem opt-in não entra (LGPD)');
+  } finally { delete process.env.REGUA_ATIVA; }
+});
+
 test('Google: conta de serviço assina o JWT, pede os dois escopos de leitura e reaproveita o token', async () => {
   const crypto = await import('node:crypto');
   const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });

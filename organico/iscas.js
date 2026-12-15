@@ -141,11 +141,23 @@ export const REGUA_CLUSTER = [
   ['org-5', 14, () => 'Quer ajuda para aplicar na sua empresa?'],
 ];
 
+// Formulários antigos que entregam uma isca deste registro com outro `source`.
+// Achado do crítico de 13/12/2026: 2 dos 3 leads de isca em produção vieram do
+// /checklist-iso-9001 e do pop-up da home como 'lead_magnet_checklist', que não
+// começa com 'isca_' — a régua do cluster nunca era agendada para eles.
+export const SOURCE_PARA_ISCA = { lead_magnet_checklist: 'checklist-iso-9001' };
+
+export function iscaDoSource(source) {
+  const s = String(source || '');
+  if (SOURCE_PARA_ISCA[s]) return SOURCE_PARA_ISCA[s];
+  return s.startsWith('isca_') ? s.slice(5) : null;
+}
+
 export async function aoLeadIscaOrganica(sql, { leadId, source, email, nome, optin = false }) {
-  if (!sql || !email || !String(source || '').startsWith('isca_') || !optin) return;
+  const id = iscaDoSource(source);
+  if (!sql || !email || !id || !optin) return;
   const { reguaAtiva, agendar } = await import('../growth/mensageria.js');
   if (!reguaAtiva()) return;
-  const id = String(source).slice(5);
   const isca = ISCAS[id];
   // Só iscas deste registro. A do diagnóstico de transição (source
   // isca_transicao_2026) tem régua própria — sem isto a pessoa entrava nas duas
