@@ -93,6 +93,29 @@ test('a garantia anunciada é a cláusula 9 do contrato (7 dias, sem atividade f
   }
 });
 
+// QA de 15/12/2026: a FAQ dizia que a reunião de início era "feita em até 2 dias
+// úteis"; a cláusula 5 só garante o CONTATO nesse prazo. Toda frase do /contratar
+// que cita "2 dias úteis" (HTML e FAQPage JSON-LD) tem que prometer o contato,
+// e a cláusula 5 tem que continuar dizendo o mesmo.
+test('/contratar: prazo de 2 dias úteis e de 12 meses batem com a cláusula 5 do contrato', () => {
+  const c5 = JSON.stringify(clausulas().find((c) => /^Cláusula 5 —/.test(c.titulo)));
+  assert.match(c5, /entra em contato com a CONTRATANTE em até 2 dias úteis após a confirmação do primeiro pagamento, para agendar a reunião de início/);
+  assert.match(c5, /utilizadas em até 12 meses a partir do primeiro pagamento/);
+
+  const html = ler('pages/contratar.html');
+  const ld = JSON.parse(html.match(/<script type="application\/ld\+json">\s*(\{[\s\S]*?"FAQPage"[\s\S]*?\})\s*<\/script>/)[1]);
+  const respostasLd = ld.mainEntity.map((q) => q.acceptedAnswer.text);
+  const visiveis = [...html.matchAll(/<details><summary>[^<]*<\/summary><p>([^<]*)<\/p><\/details>/g)].map((m) => m[1]);
+  const frases = [...respostasLd, ...visiveis].flatMap((t) => t.split(/(?<=\.)\s+/)).filter((f) => /2 dias úteis/.test(f));
+  assert.ok(frases.length >= 4, `esperava o prazo nas duas FAQs (HTML e JSON-LD), achei ${frases.length}`);
+  for (const f of frases) {
+    assert.match(f, /entra em contato em até 2 dias úteis depois da confirmação do (primeiro )?pagamento,? para agendar a reunião de início/, f);
+  }
+  assert.doesNotMatch(html, /reunião de início, feita em até/);
+  const dura = respostasLd.find((t) => /12 meses/.test(t));
+  assert.match(dura, /em até 12 meses a partir do primeiro pagamento/);
+});
+
 // ── Home ────────────────────────────────────────────────────────────────────
 
 test('home: sem os números sem fonte do readout (18 meses, 25.000 mensagens, 400%)', () => {
@@ -203,9 +226,21 @@ test('página do curso: garantia ao lado do botão de compra e dúvida pelo What
 
 test('página do curso: FAQ responde as 8 objeções', () => {
   const faq = faqDoCurso(CURSO, { total_aulas: 2, total_modulos: 1, modelos: 0 }).map(([p]) => p).join(' | ');
-  for (const re of [/Quanto custa/, /Quem está por trás/, /Para quem é|não gostar/, /não gostar/, /perguntar/, /pagamento é seguro/, /Quanto tempo/, /nota fiscal/]) {
+  for (const re of [/Quanto custa/, /Quem está por trás/, /Para quem é o curso\?/, /não gostar/, /perguntar/, /pagamento é seguro/, /Quanto tempo/, /nota fiscal/]) {
     assert.match(faq, re);
   }
+  const itens = faqDoCurso(CURSO, { total_aulas: 2, total_modulos: 1, modelos: 0 });
+  assert.equal(itens.find(([p]) => p === 'Para quem é o curso?')[1], 'Quem audita.');
+});
+
+test('página do curso: sem "publico" no banco, "Para quem é" responde sem inventar perfil', () => {
+  const semPublico = { ...CURSO, publico: null };
+  const itens = faqDoCurso(semPublico, { total_aulas: 2, total_modulos: 1, modelos: 0 });
+  const par = itens.filter(([p]) => p === 'Para quem é o curso?');
+  assert.equal(par.length, 1, 'a objeção "funciona para mim" continua respondida');
+  assert.match(par[0][1], /^Para quem quer estudar Auditor Interno no próprio ritmo\./);
+  assert.match(par[0][1], /1ª aula grátis antes de comprar/);
+  assert.match(renderDetalhe(semPublico, MODS, false, {}), /Para quem é o curso\?/);
 });
 
 test('prova social só real: alunos a partir do mínimo, depoimento escapado', () => {
