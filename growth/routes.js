@@ -17,7 +17,7 @@ import { registrarLeadDeOrigem, origemDoLead } from './leads.js';
 import { METAS, decidir, relatorioMarkdown } from './regras.js';
 import { notifyNewLead } from '../emails.js';
 import { texto, normalizaEmail, emailValido, telefoneValido } from '../config/contato.js';
-import { processarFila, suprimir, sincronizarContas, iniciarSequencia, mudarStatusConta, roteiroLigacao, OBJECOES, outboundAtivo, reguaAtiva, emailAulaGratisAtivo, outboundAutomatico } from './mensageria.js';
+import { processarFila, agendarSequencias, suprimir, sincronizarContas, iniciarSequencia, mudarStatusConta, roteiroLigacao, OBJECOES, outboundAtivo, reguaAtiva, emailAulaGratisAtivo, outboundAutomatico } from './mensageria.js';
 import { despacharGoogle, despacharMicrosoft, importarCustoGoogleAds, dataManagerConfigurado, uetConfigurado, adsCustoConfigurado } from './integracoes.js';
 import { whatsappConfigurado, assinaturaValida, mensagensDoPayload, registrarRecebidas } from './whatsapp.js';
 import { POSTS, PARCEIROS_ALVO, mensagemParceiro, FONTES } from './conteudo.js';
@@ -25,6 +25,7 @@ import { csvsGoogleAdsEditor } from './midia.js';
 import { dados as dadosPbqph } from '../pbqph/dados.js';
 import { readFileSync } from 'node:fs';
 import { chaveServicoOk, dadosPainel, htmlPainel, mudarStatusTarefa } from './painel.js';
+import { enviarTesteSequencia } from './painel-sequencias.js';
 
 const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
 const resend = criarResend(); // recusa do Resend vira erro (config/email.js)
@@ -322,6 +323,18 @@ export function router({ adminAuth, send404 }) {
     const r2 = await mudarStatusTarefa(sql, String((req.body || {}).chave || ''), String((req.body || {}).status || ''));
     res.status(r2.ok ? 200 : 400).json(r2);
   });
+  // Envio de teste de uma sequência inteira para UM endereço (growth/painel-sequencias.js).
+  r.post('/admin/crescimento/teste-sequencia', express.urlencoded({ extended: false, limit: '10kb' }), async (req, res) => {
+    if (!chaveServicoOk(req)) return res.status(401).json({ ok: false, error: 'Não autorizado' });
+    const b = req.body || {};
+    try {
+      const r2 = await enviarTesteSequencia({ resend, sql, id: String(b.sequencia || ''), para: String(b.para || '') });
+      res.status(r2.ok ? 200 : r2.status || 400).json(r2);
+    } catch (err) {
+      console.error('[teste de sequência]', err.message);
+      res.status(502).json({ ok: false, error: 'Falha ao enviar: ' + err.message });
+    }
+  });
 
   r.get('/api/admin/canais', adminAuth, async (req, res) => {
     if (!sql) return res.status(503).json({ error: 'Serviço temporariamente indisponível' });
@@ -617,6 +630,8 @@ export function iniciarDespachoConversoes(sqlCli) {
     if (uetConfigurado()) despacharMicrosoft(sqlCli, contatoDe).catch(loga('microsoft'));
   }, 10 * 60_000).unref();
   setInterval(() => { processarFila(sqlCli, resend).catch(loga('fila')); }, 2 * 60_000).unref();
+  // Sequências por varredura (onboarding, reconquista): só agem com a flag de cada uma.
+  setInterval(() => { agendarSequencias(sqlCli).catch(loga('sequências')); }, 30 * 60_000).unref();
   // Prospecção: lote do dia (só age com OUTBOUND_ATIVO + OUTBOUND_REMETENTE + OUTBOUND_AUTO_LOTE).
   setInterval(() => {
     outboundAutomatico(sqlCli, { registros: dadosPbqph().registros, municipios: municipiosDist() }).catch(loga('outbound automático'));

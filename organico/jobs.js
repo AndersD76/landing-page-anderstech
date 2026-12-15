@@ -19,6 +19,7 @@ import { dados as dadosPbqph } from '../pbqph/dados.js';
 import { layout, esc } from '../emails.js';
 import { EMPRESA } from '../config/empresa.js';
 import { avisoDonoAtivo } from '../config/email.js';
+import dns from 'node:dns';
 
 const SITE = 'https://anderstech.net';
 const brt = () => new Date(Date.now() - 3 * 3600_000);
@@ -248,6 +249,34 @@ export async function resumoSemanal(sql, enviar) {
 }
 
 // ── Agendador ──
+// ── DNS do e-mail (SPF, DKIM, DMARC) ──
+// De agosto a 20/11/2026 o domínio ficou "Failed" no Resend porque o TXT
+// resend._domainkey sumiu do DNS da Hostinger, e nenhum e-mail do site saía.
+// Este checador só LÊ o DNS (nunca altera) e o resultado aparece no painel de
+// crescimento; faltando registro, vira anotação de alerta no painel orgânico.
+export const DNS_EMAIL = [
+  { id: 'dkim', nome: 'DKIM do Resend', host: 'resend._domainkey', confere: (t) => /p=[A-Za-z0-9+/]{20,}/.test(t), falta: 'TXT resend._domainkey (chave DKIM do Resend)' },
+  { id: 'spf_envio', nome: 'SPF do subdomínio de envio (Resend)', host: 'send', confere: (t) => /^v=spf1\b/.test(t) && /include:amazonses\.com/.test(t), falta: 'TXT send com v=spf1 include:amazonses.com' },
+  { id: 'spf_raiz', nome: 'SPF da raiz (caixa da Hostinger)', host: '', confere: (t) => /^v=spf1\b/.test(t), falta: 'TXT v=spf1 na raiz do domínio' },
+  { id: 'dmarc', nome: 'DMARC', host: '_dmarc', confere: (t) => /^v=DMARC1\b/i.test(t), falta: 'TXT _dmarc com v=DMARC1' },
+];
+let cacheDns = null;
+export async function conferirDnsEmail({ dominio = 'anderstech.net', resolver = (h) => dns.promises.resolveTxt(h), forcar = false, agora = Date.now() } = {}) {
+  if (!forcar && cacheDns && cacheDns.dominio === dominio && agora - cacheDns.ts < 6 * 3600_000) return cacheDns.r;
+  const itens = [];
+  for (const c of DNS_EMAIL) {
+    const host = c.host ? `${c.host}.${dominio}` : dominio;
+    let valores = [], erro = null;
+    try { valores = (await resolver(host)).map(partes => [].concat(partes).join('')); } catch (e) { erro = e.code || e.message; }
+    const achado = valores.find(v => c.confere(v)) || null;
+    const politica = c.id === 'dmarc' && achado ? ((achado.match(/\bp=(\w+)/i) || [])[1] || '').toLowerCase() : null;
+    itens.push({ id: c.id, nome: c.nome, host, ok: !!achado, valor: achado ? achado.slice(0, 120) : null, erro: achado ? null : erro, politica });
+  }
+  const r = { dominio, verificado_em: new Date(agora).toISOString(), itens, faltando: itens.filter(i => !i.ok).map(i => DNS_EMAIL.find(c => c.id === i.id).falta) };
+  cacheDns = { dominio, ts: agora, r };
+  return r;
+}
+
 export function iniciar(sql, { resend } = {}) {
   // Sem banco (dev, CI): as páginas de requisito saem das sementes em memória.
   if (!sql) { recarregar(null).catch(() => {}); return; }
@@ -283,6 +312,8 @@ export function iniciar(sql, { resend } = {}) {
         if (producaoAtiva()) await produzirLote(sql, { fatosLista: fatos(fatosPbqph()) }).catch(loga('produção'));
         await linhaDeBase(sql).catch(loga('linha de base'));
         await alertas(sql, enviar).catch(loga('alertas'));
+        const dnsEmail = await conferirDnsEmail({ forcar: true }).catch(loga('dns do e-mail'));
+        if (dnsEmail && dnsEmail.faltando.length) await anotar(sql, 'alerta', 'DNS do e-mail: falta ' + dnsEmail.faltando.join('; '), 'dns-email:' + d).catch(loga('anotar dns'));
       }
       if (dow === 1 && h >= 6 && await umaVez(sql, 'job:onda:' + s, 'onda semanal')) {
         await publicarOnda(sql).catch(loga('onda'));
