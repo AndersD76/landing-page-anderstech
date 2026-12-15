@@ -8,15 +8,13 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { readFileSync, existsSync } from 'fs';
 import { injectShared } from '../inject.js';
-import { eadBoasVindas, eadMatriculaConfirmada } from '../emails.js';
+import { eadBoasVindas } from '../emails.js';
 import * as asaas from './asaas.js';
 import { normalizaCodigo, aplicaDesconto, avaliaCupom, VALOR_MINIMO_COBRANCA } from './cupons.js';
-import { tratarWebhookConsultoria } from '../consultoria/routes.js';
-import { registrarConversao, estornarConversao } from '../growth/conversoes.js';
-import { registrar as registrarTelemetria } from '../telemetry.js';
+import { receberWebhook, conferirPedidoEad, avisaMatricula } from './liberacao.js';
+import { registrarConversao } from '../growth/conversoes.js';
 import { origemDoLead, registrarLeadDeOrigem } from '../growth/leads.js';
-import { pagamentoConfere } from '../growth/pagamento.js';
-import { aoCheckout, aoCobrancaVencida, aoConcluirAulaGratis, aoCadastroParaCompra } from '../growth/mensageria.js';
+import { aoCheckout, aoConcluirAulaGratis, aoCadastroParaCompra } from '../growth/mensageria.js';
 import { acessoAula, primeiraAula, bloquearAlemDaPrimeira, resumoDoCurso, nivelDeAcesso, destinoInterno } from './aula-gratis.js';
 import { criarToken, consumirToken, emailReset } from '../db/senha.js';
 
@@ -172,7 +170,8 @@ router.get('/ead/api/courses/:slug', async (req, res) => {
       enrolled = enr.length > 0;
     }
 
-    res.json({ ...course, modules, enrolled, promo_gratuito: promoAtiva() });
+    // Parcelas do cartão calculadas aqui (mesma regra que o checkout confere).
+    res.json({ ...course, modules, enrolled, promo_gratuito: promoAtiva(), parcelas_cartao: asaas.parcelasCartaoEad(course.preco) });
   } catch (err) {
     console.error('EAD course detail error:', err);
     res.status(500).json({ error: 'Erro ao buscar curso' });
@@ -903,7 +902,7 @@ router.post('/ead/api/cupom', requireEadAuth, cupomRateLimit, async (req, res) =
 
     const r = await resolveCupom(codigo, courses[0], req.session.eadUser.id);
     if (r.erro) return res.status(400).json({ error: r.erro });
-    res.json({ ok: true, codigo: r.cupom.codigo, percentual: r.cupom.percentual, ...r.valores });
+    res.json({ ok: true, codigo: r.cupom.codigo, percentual: r.cupom.percentual, ...r.valores, parcelas_cartao: asaas.parcelasCartaoEad(r.valores.valor_final) });
   } catch (err) {
     console.error('EAD cupom error:', err.message);
     res.status(500).json({ error: 'Não foi possível validar o cupom. Tente novamente.' });
@@ -993,6 +992,15 @@ router.post('/ead/api/checkout', requireEadAuth, cupomRateLimit, async (req, res
 
     // Boleto voltou em 18/11/2026 (Anders). Matrícula sai na compensação, pelo webhook.
     const metodoInterno = metodo === 'pix' ? 'pix' : metodo === 'boleto' ? 'boleto' : 'cartao';
+    // Cartão parcelado sem juros (13/12/2026): o total é o preço do curso; o número
+    // de parcelas vem da regra do servidor (asaas.parcelasCartaoEad), nunca do navegador sozinho.
+    let parcelas = 1;
+    if (metodoInterno === 'cartao') {
+      const pedidas = parseInt(req.body.parcelas, 10) || 1;
+      const opcoes = asaas.parcelasCartaoEad(valores.valor_final);
+      if (!opcoes.some(o => o.parcelas === pedidas)) return res.status(400).json({ error: 'Número de parcelas inválido para este valor.' });
+      parcelas = pedidas;
+    }
 
     // Reaproveita cobrança pendente em vez de criar outra a cada tentativa —
     // mas só a do MESMO valor e cupom: quem gerou um Pix cheio e depois aplicou
@@ -1002,7 +1010,7 @@ router.post('/ead/api/checkout', requireEadAuth, cupomRateLimit, async (req, res
       FROM ead_orders
       WHERE user_id = ${userId} AND course_id = ${course.id} AND status = 'pendente'
         AND metodo = ${metodoInterno} AND asaas_payment_id IS NOT NULL
-        AND valor = ${valores.valor_final} AND cupom_id IS NOT DISTINCT FROM ${cupomId}
+        AND valor = ${valores.valor_final} AND cupom_id IS NOT DISTINCT FROM ${cupomId} AND parcelas = ${parcelas}
       ORDER BY created_at DESC LIMIT 1
     `;
     if (pendente.length) {
@@ -1017,9 +1025,9 @@ router.post('/ead/api/checkout', requireEadAuth, cupomRateLimit, async (req, res
 
     const origem = origemDoLead(req, {});
     const order = await sql`
-      INSERT INTO ead_orders (user_id, course_id, valor, valor_original, metodo, status, cupom_id,
+      INSERT INTO ead_orders (user_id, course_id, valor, valor_original, metodo, status, cupom_id, parcelas,
                               atribuicao, canal, consent_marketing, parceiro_codigo)
-      VALUES (${userId}, ${course.id}, ${valores.valor_final}, ${valores.valor_original}, ${metodoInterno}, 'pendente', ${cupomId},
+      VALUES (${userId}, ${course.id}, ${valores.valor_final}, ${valores.valor_original}, ${metodoInterno}, 'pendente', ${cupomId}, ${parcelas},
               ${origem.atribuicao ? JSON.stringify(origem.atribuicao) : null}::jsonb, ${origem.canal}, ${origem.consent_marketing}, ${origem.parceiro_codigo})
       RETURNING id
     `;
@@ -1046,10 +1054,14 @@ router.post('/ead/api/checkout', requireEadAuth, cupomRateLimit, async (req, res
         ? `Curso: ${course.titulo} (cupom ${cupom.codigo}, ${cupom.percentual}% de desconto)`
         : `Curso: ${course.titulo}`,
       orderId,
+      parcelas,
       billingType: { pix: 'PIX', boleto: 'BOLETO', cartao: 'CREDIT_CARD' }[metodoInterno],
+      // Cartão e boleto pagam na fatura do Asaas; depois de pagar, a pessoa volta
+      // para a tela que confere o status real do pedido (checkout-sucesso.html).
+      retorno: `${APP_URL}/ead/checkout/sucesso?pedido=${orderId}`,
     });
 
-    // Lembrete de checkout abandonado (1 h e 24 h): só agenda com REGUA_ATIVA=true,
+    // Lembrete de checkout abandonado (1 h, 24 h e 72 h): só agenda com REGUA_ATIVA=true,
     // e só sai se o pedido ainda estiver pendente na hora do envio.
     await aoCheckout(sql, { refTipo: 'ead_order', refId: orderId, email: user.email, produto: 'Curso ' + course.titulo,
       fatura: cobranca.invoiceUrl || null, voltar: '/ead/checkout/' + course.slug }).catch(e => console.error('[regua] checkout EAD:', e.message));
@@ -1069,7 +1081,8 @@ router.post('/ead/api/checkout', requireEadAuth, cupomRateLimit, async (req, res
     }
 
     await sql`
-      UPDATE ead_orders SET asaas_payment_id = ${String(cobranca.id)}, asaas_invoice_url = ${cobranca.invoiceUrl || null}
+      UPDATE ead_orders SET asaas_payment_id = ${String(cobranca.id)}, asaas_invoice_url = ${cobranca.invoiceUrl || null},
+             asaas_installment_id = ${cobranca.installment ? String(cobranca.installment) : null}
       WHERE id = ${orderId}
     `;
     return res.json({ ok: true, status: 'redirect', init_point: cobranca.invoiceUrl, orderId });
@@ -1107,110 +1120,43 @@ router.post('/ead/api/webhook/asaas', async (req, res) => {
 
   if (!sql) return res.sendStatus(503);
 
+  // Processamento em ead/liberacao.js, com o livro de eventos (asaas_eventos):
+  //   200 → processado, ignorado, não conferido na API (reenviar não muda nada) ou
+  //         evento DUPLICADO (mesmo id já processado: o Asaas reenvia até ver 200);
+  //   500 → falha de banco ou de rede ao consultar a API: o Asaas reenvia o mesmo
+  //         evento e o reprocessamento é seguro (aprovação atômica). Depois de 5
+  //         entregas com erro vira 200 para não pausar a fila do Asaas inteira; o
+  //         pedido segue coberto pela conferência de reserva e o erro fica no painel.
   try {
-    const { event, payment } = req.body || {};
-    const ref = payment?.externalReference;
-    if (asaas.RECUSAS.has(event) && /^(ead-order|cons-pedido)-/.test(String(ref || ''))) {
-      await registrarTelemetria(sql, [{ event: 'pagamento_recusado', props: { produto: String(ref).startsWith('ead-') ? 'ead' : 'consultoria', motivo: event } }])
-        .catch(e => console.error('[telemetria] pagamento_recusado:', e.message));
-    }
-    // O Asaas tem um webhook só: pagamentos de consultoria passam por aqui também.
-    if (event && payment && await tratarWebhookConsultoria(event, payment)) return res.sendStatus(200);
-    if (!event || !ref || !ref.startsWith('ead-order-')) return res.sendStatus(200);
-
-    const orderId = parseInt(ref.replace('ead-order-', ''), 10);
-    if (!Number.isInteger(orderId)) return res.sendStatus(200);
-
-    const { status, libera, revoga } = asaas.traduzEvento(event);
-    if (!status) return res.sendStatus(200);
-
-    const orders = await sql`SELECT * FROM ead_orders WHERE id = ${orderId}`;
-    if (!orders.length) return res.sendStatus(200);
-    const order = orders[0];
-
-    if (libera) {
-      if (order.status === 'aprovado') return res.sendStatus(200);
-      // O corpo do webhook não é prova: confere na API do Asaas (growth/pagamento.js).
-      const conf = await pagamentoConfere(payment, { referencia: `ead-order-${orderId}`, valorMinimo: order.valor }, asaas.obterCobranca);
-      if (!conf.ok) {
-        console.error(`Webhook Asaas NÃO conferiu, pedido EAD #${orderId}: ${conf.motivo} — nada liberado`);
-        return res.sendStatus(200);
-      }
-      const ops = [
-        sql`UPDATE ead_orders SET status = 'aprovado', asaas_payment_id = ${String(payment.id)}, paid_at = NOW() WHERE id = ${orderId}`,
-        sql`INSERT INTO ead_enrollments (user_id, course_id, order_id) VALUES (${order.user_id}, ${order.course_id}, ${orderId})
-            ON CONFLICT (user_id, course_id) DO UPDATE SET revogada_em = NULL, revogada_motivo = NULL`,
-      ];
-      // Cupom só conta uso quando o dinheiro entra. Sem condição de limite aqui:
-      // o aluno já pagou, então o uso é honrado mesmo que estoure o máximo.
-      if (order.cupom_id) ops.push(sql`UPDATE ead_coupons SET usos = usos + 1 WHERE id = ${order.cupom_id}`);
-      await sql.transaction(ops);
-      // Venda só existe a partir daqui (webhook conferido), nunca pelo navegador.
-      await registrarConversao(sql, {
-        evento: 'payment_succeeded', refTipo: 'ead_order', refId: orderId, valor: order.valor,
-        origem: { canal: order.canal, atribuicao: order.atribuicao, parceiro_codigo: order.parceiro_codigo, consent_marketing: order.consent_marketing },
-      });
-      try {
-        await sql`
-          UPDATE leads SET status = 'ganho', updated_at = NOW()
-           WHERE source = 'ead_checkout' AND status IS DISTINCT FROM 'ganho'
-             AND email = (SELECT email FROM ead_users WHERE id = ${order.user_id})
-             AND interesse = (SELECT 'Curso: ' || titulo FROM ead_courses WHERE id = ${order.course_id})`;
-      } catch (e) { console.error('[leads] ganho EAD:', e.message); }
-      await avisaMatricula(order);
-    } else if (revoga) {
-      await sql.transaction([
-        sql`UPDATE ead_orders SET status = ${status} WHERE id = ${orderId}`,
-        sql`UPDATE ead_enrollments SET revogada_em = NOW(), revogada_motivo = ${event}
-            WHERE user_id = ${order.user_id} AND course_id = ${order.course_id}`,
-      ]);
-      console.warn(`Matrícula revogada: pedido #${orderId}, evento ${event}`);
-    } else {
-      await sql`UPDATE ead_orders SET status = ${status} WHERE id = ${orderId}`;
-      if (status === 'vencido' && order.status === 'pendente') {
-        const u = await sql`SELECT u.email, c.titulo FROM ead_users u, ead_courses c WHERE u.id = ${order.user_id} AND c.id = ${order.course_id}`;
-        if (u[0]) await aoCobrancaVencida(sql, { refTipo: 'ead_order', refId: orderId, email: u[0].email, produto: 'Curso ' + u[0].titulo, fatura: order.asaas_invoice_url })
-          .catch(e => console.error('[regua] vencida EAD:', e.message));
-      }
-    }
-    // Estorno e chargeback desfazem a venda no livro de conversões (só a de
-    // payment_succeeded; os outros status são ignorados lá dentro).
-    if (!libera) await estornarConversao(sql, { refTipo: 'ead_order', refId: orderId, status });
-
-    res.sendStatus(200);
+    const r = await receberWebhook(req.body || {});
+    res.sendStatus(r.http);
   } catch (err) {
+    // Nem o livro de eventos gravou (banco fora): 500 para o Asaas reenviar.
     console.error('EAD webhook error:', err);
     res.sendStatus(500);
   }
 });
 
-async function avisaMatricula(order) {
-  if (!resend) return;
-  try {
-    const [users, courses] = await Promise.all([
-      sql`SELECT nome, email FROM ead_users WHERE id = ${order.user_id}`,
-      sql`SELECT titulo FROM ead_courses WHERE id = ${order.course_id}`,
-    ]);
-    if (!users.length || !courses.length) return;
-    await resend.emails.send({
-      from: 'Anders Tech Cursos <noreply@anderstech.net>',
-      to: users[0].email,
-      subject: `Matrícula confirmada: ${courses[0].titulo}`,
-      html: eadMatriculaConfirmada({ nome: users[0].nome, curso: courses[0].titulo }),
-    });
-  } catch (_) { /* falha de e-mail não invalida a matrícula */ }
-}
-
+// Status do pedido para a tela (Pix na própria página e volta da fatura do Asaas).
+// Pendente há mais de 15 s: confere a cobrança na API e libera pelo mesmo caminho
+// do webhook, para o acesso sair mesmo se o webhook atrasar ou não chegar.
 router.get('/ead/api/order/:orderId/status', requireEadAuth, async (req, res) => {
   if (!sql) return res.status(503).json({ error: 'Serviço temporariamente indisponível' });
   try {
     const orderId = parseInt(req.params.orderId, 10);
     const userId = req.session.eadUser.id;
-    const orders = await sql`
-      SELECT status, metodo, pix_qr_code, pix_qr_code_base64, asaas_invoice_url
-      FROM ead_orders WHERE id = ${orderId} AND user_id = ${userId}
+    const ler = () => sql`
+      SELECT o.id, o.status, o.metodo, o.valor, o.parcelas, o.pix_qr_code, o.pix_qr_code_base64, o.asaas_invoice_url,
+             o.recusado_em, c.slug, c.titulo
+      FROM ead_orders o JOIN ead_courses c ON c.id = o.course_id
+      WHERE o.id = ${orderId} AND o.user_id = ${userId}
     `;
+    let orders = await ler();
     if (!orders.length) return res.status(404).json({ error: 'Pedido não encontrado' });
+    if (orders[0].status === 'pendente' || orders[0].status === 'vencido') {
+      const r = await conferirPedidoEad(orderId).catch(e => { console.error('[ead] conferência:', e.message); return null; });
+      if (r?.resultado === 'liberado') orders = await ler();
+    }
     const o = orders[0];
     const pend = o.status === 'pendente';
     res.json({
@@ -1218,6 +1164,9 @@ router.get('/ead/api/order/:orderId/status', requireEadAuth, async (req, res) =>
       qr_code: pend ? o.pix_qr_code : null,
       qr_code_base64: pend ? o.pix_qr_code_base64 : null,
       invoice_url: pend ? o.asaas_invoice_url : null,
+      // Para a tela de retorno e o purchase do GA4 (valor em reais, uma vez por pedido).
+      pedido: o.id, valor: Number(o.valor), parcelas: o.parcelas || 1, curso: o.titulo, slug: o.slug,
+      recusado: pend && !!o.recusado_em,
     });
   } catch (err) {
     console.error('EAD order status error:', err);
@@ -1251,13 +1200,15 @@ router.post('/ead/api/order/:id/reembolso', requireEadAuth, async (req, res) => 
   if (!sql) return res.status(503).json({ error: 'Serviço temporariamente indisponível' });
   try {
     const userId = req.session.eadUser.id;
-    const rows = await sql`SELECT id, status, valor, paid_at, asaas_payment_id FROM ead_orders
+    const rows = await sql`SELECT id, status, valor, paid_at, asaas_payment_id, asaas_installment_id FROM ead_orders
                             WHERE id = ${parseInt(req.params.id, 10) || 0} AND user_id = ${userId}`;
     if (!rows.length) return res.status(404).json({ error: 'Pedido não encontrado' });
     const g = podeReembolsar(rows[0]);
     if (!g.ok) return res.status(400).json({ error: g.motivo });
     if (!asaas.asaasConfigurado()) return res.status(503).json({ error: 'Reembolso indisponível agora. Tente de novo em alguns minutos.' });
-    await asaas.estornarCobranca(rows[0].asaas_payment_id);
+    // Cartão parcelado: o Asaas estorna o parcelamento inteiro (todas as parcelas).
+    if (rows[0].asaas_installment_id) await asaas.estornarParcelamento(rows[0].asaas_installment_id);
+    else await asaas.estornarCobranca(rows[0].asaas_payment_id);
     res.json({ ok: true, mensagem: 'Reembolso solicitado. O valor volta pelo mesmo meio de pagamento e o acesso ao curso é encerrado.' });
   } catch (err) {
     console.error('EAD reembolso error:', err.message);

@@ -124,8 +124,8 @@ try {
   const canal = (await (await get('/api/admin/canais?dias=1')).json()).canais.find(c => c.checkouts);
   assert.equal(canal.canal, 'outbound', 'checkout não atribuído à prospecção');
   const regua = (await (await get('/api/admin/operacao/mensagens?tipo=regua')).json()).filter(m => m.ref_id === String(pix.pedidoId));
-  assert.deepEqual(regua.map(m => m.chave).sort(), ['checkout-1h', 'checkout-24h']);
-  ok(`pedido nº ${pix.pedidoId} no Pix: cobrança R$ ${cob.value} no Asaas (chave sandbox, idempotência), checkout no canal "outbound", recuperação em 1 h e 24 h agendada`);
+  assert.deepEqual(regua.map(m => m.chave).sort(), ['checkout-1h', 'checkout-24h', 'checkout-72h']);
+  ok(`pedido nº ${pix.pedidoId} no Pix: cobrança R$ ${cob.value} no Asaas (chave sandbox, idempotência), checkout no canal "outbound", recuperação em 1 h, 24 h e 72 h agendada`);
 
   // 4. Webhook com token errado → 401; webhook forjado (API ainda diz PENDING) → nada liberado
   assert.equal((await webhook('PAYMENT_RECEIVED', { id: cob.id, externalReference: cob.externalReference }, 'token-errado')).status, 401);
