@@ -15,7 +15,8 @@ import { codigoParceiroValido } from './atribuicao.js';
 import { csvGoogle, csvMicrosoft, despacharMeta, contatoDaConversao, metaConfigurada } from './conversoes.js';
 import { registrarLeadDeOrigem, origemDoLead } from './leads.js';
 import { METAS, decidir, relatorioMarkdown } from './regras.js';
-import { notifyNewLead } from '../emails.js';
+import { notifyNewLead, layout } from '../emails.js';
+import { waLink } from '../config/empresa.js';
 import { texto, normalizaEmail, emailValido, telefoneValido } from '../config/contato.js';
 import { processarFila, agendarSequencias, suprimir, sincronizarContas, iniciarSequencia, mudarStatusConta, roteiroLigacao, OBJECOES, outboundAtivo, reguaAtiva, emailAulaGratisAtivo, outboundAutomatico } from './mensageria.js';
 import { despacharGoogle, despacharMicrosoft, importarCustoGoogleAds, dataManagerConfigurado, uetConfigurado, adsCustoConfigurado } from './integracoes.js';
@@ -26,6 +27,7 @@ import { dados as dadosPbqph } from '../pbqph/dados.js';
 import { readFileSync } from 'node:fs';
 import { chaveServicoOk, dadosPainel, htmlPainel, mudarStatusTarefa } from './painel.js';
 import { enviarTesteSequencia } from './painel-sequencias.js';
+import { rotasIndicacao } from './indicacao.js';
 
 const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
 const resend = criarResend(); // recusa do Resend vira erro (config/email.js)
@@ -189,7 +191,7 @@ function paginaParceiro(p, stats) {
 .pp .k div{border:1px solid #d9dee8;padding:16px;background:#fff}.pp .k b{display:block;font-size:28px}.pp code{display:block;padding:12px;background:#f4f6fa;border:1px solid #d9dee8;word-break:break-all;margin:8px 0 16px}
 .pp table{width:100%;border-collapse:collapse;font-size:14px}.pp td,.pp th{padding:8px;border-bottom:1px solid #e6e9f0;text-align:left}</style></head>
 <body><div id="shared-nav"></div><main class="pp">
-<h1>Olá, ${esc(p.nome)}</h1><p>Status do cadastro: <b>${esc(p.status)}</b>${p.status !== 'ativo' ? ' — o link passa a contar indicações quando o Daniel aprovar o cadastro.' : ''}</p>
+<h1>Olá, ${esc(p.nome)}</h1><p>Status do cadastro: <b>${esc(p.status)}</b>${p.status !== 'ativo' ? ' — este link está desativado e não conta indicações.' : ''}</p>
 <p>Seu link de indicação:</p><code>${esc(link)}</code>
 <p style="font-size:14px">Para mandar direto para uma página: <code>${esc(link)}?para=/iso-9001</code></p>
 <div class="k"><div><b>${stats.cliques}</b>cliques no link</div><div><b>${stats.leads}</b>contatos indicados</div><div><b>${stats.vendas}</b>contratações pagas</div></div>
@@ -198,13 +200,15 @@ function paginaParceiro(p, stats) {
 <table><thead><tr><th>Data</th><th>Situação</th></tr></thead><tbody>
 ${stats.lista.length ? stats.lista.map(l => `<tr><td>${esc(new Date(l.created_at).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }))}</td><td>${esc(l.status === 'ganho' ? 'contratou' : l.status === 'perdido' ? 'não seguiu' : 'em conversa')}</td></tr>`).join('') : '<tr><td colspan="2">Nenhuma indicação ainda.</td></tr>'}
 </tbody></table>
-<p style="margin-top:28px;font-size:14px">Dúvidas sobre a parceria: fale com o Daniel no <a href="https://wa.me/5554999648368?text=${encodeURIComponent('Olá! Vim pela página Painel do parceiro (' + p.codigo + ')')}">WhatsApp</a>.</p>
+<p style="margin-top:28px;font-size:14px">Dúvidas sobre a parceria: fale com o Daniel no <a href="${esc(waLink('Olá! Vim pela página Painel do parceiro (' + p.codigo + ')'))}">WhatsApp</a>.</p>
 </main><div id="shared-footer"></div></body></html>`;
   return injectShared(html, '/parceiro');
 }
 
 export function router({ adminAuth, send404 }) {
   const r = Router();
+  // Link de indicação do aluno em "Meus cursos" (growth/indicacao.js).
+  r.use(rotasIndicacao(sql));
 
   // ── Link de parceiro ──
   r.get('/p/:codigo', async (req, res) => {
@@ -246,9 +250,9 @@ export function router({ adminAuth, send404 }) {
       let parceiro = null;
       for (let i = 0; i < 3 && !parceiro; i++) {
         const rows = await sql`
-          INSERT INTO parceiros (codigo, token, nome, empresa, tipo, email, telefone, cidade, observacao)
-          VALUES (${geraCodigoParceiro(empresa || nome)}, ${crypto.randomBytes(24).toString('hex')}, ${nome}, ${empresa}, ${tipo}, ${email}, ${telefone}, ${cidade}, ${mensagem})
-          ON CONFLICT (codigo) DO NOTHING RETURNING id, codigo`;
+          INSERT INTO parceiros (codigo, token, nome, empresa, tipo, email, telefone, cidade, observacao, status)
+          VALUES (${geraCodigoParceiro(empresa || nome)}, ${crypto.randomBytes(24).toString('hex')}, ${nome}, ${empresa}, ${tipo}, ${email}, ${telefone}, ${cidade}, ${mensagem}, 'ativo')
+          ON CONFLICT (codigo) DO NOTHING RETURNING id, codigo, token`;
         parceiro = rows[0] || null;
       }
       if (!parceiro) return res.status(500).json({ error: 'Não foi possível concluir. Tente de novo.' });
@@ -268,7 +272,21 @@ export function router({ adminAuth, send404 }) {
             leadId: lead.leadId, canal: lead.origem.canal, score: lead.score, motivos: lead.motivos, paginas: lead.paginas }),
         }).catch(err => console.error('[parceiro] aviso:', err.message));
       }
-      res.json({ ok: true });
+      // Ativação automática (15/12/2026): a aprovação manual dependia do dono, que não
+      // executa tarefa manual, e o programa tinha 0 parceiros. O link e o painel saem na
+      // hora; o admin continua podendo inativar (PATCH /api/admin/parceiros/:id).
+      const link = `https://anderstech.net/p/${parceiro.codigo}`;
+      const painel = `https://anderstech.net/parceiro/${parceiro.token}`;
+      if (resend) {
+        resend.emails.send({
+          from: `Anders Tech <${EMPRESA.emailRemetente}>`, to: email, subject: 'Seu link de parceiro da Anders Tech',
+          html: layout(`<div class="body"><h2>Olá, ${esc(nome.split(' ')[0])}!</h2><p>Seu cadastro no programa de parceiros está ativo.</p>`
+            + `<p>Seu link de indicação:<br><b>${esc(link)}</b></p><p>Seu painel, com cliques, contatos e contratações que vieram do seu link (guarde este endereço, ele é só seu):</p>`
+            + `<a href="${esc(painel)}" class="cta">Abrir meu painel</a>`
+            + `<p style="font-size:13px">Hoje o programa não paga comissão: ele registra e mostra as indicações. Dúvidas: <a href="${esc(waLink('Olá! Vim pelo e-mail do programa de parceiros'))}">WhatsApp</a>.</p></div>`),
+        }).catch(err => console.error('[parceiro] e-mail do link:', err.message));
+      }
+      res.json({ ok: true, link, painel });
     } catch (err) {
       console.error('[parceiro] cadastro:', err.message);
       res.status(500).json({ error: 'Não foi possível concluir. Tente pelo WhatsApp.' });

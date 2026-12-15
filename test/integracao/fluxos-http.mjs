@@ -90,6 +90,14 @@ try {
   assert.ok((await (await get('/api/admin/leads')).json()).some(x => x.email === 'aud@teste.test' && x.source === 'isca_checklist-auditoria-interna'));
   ok('isca em PDF grava o lead');
 
+  // Checklist ISO 9001 (source antigo lead_magnet_checklist) com opt-in entra na régua do cluster.
+  r = await post('/api/contact', { email: 'check@teste.test', nome: 'Rui', source: 'lead_magnet_checklist', interesse: 'ISO 9001', isca_id: 'checklist-iso-9001', optin_marketing: true }, { 'Content-Type': 'application/json' });
+  assert.equal(r.status, 200);
+  const lc = (await (await get('/api/admin/leads')).json()).find(x => x.email === 'check@teste.test');
+  const reguaCheck = (await (await get('/api/admin/operacao/mensagens?tipo=regua')).json()).filter(m => m.ref_id === String(lc.id));
+  assert.deepEqual(reguaCheck.map(m => m.chave).sort(), ['org-1', 'org-2', 'org-3', 'org-4', 'org-5']);
+  ok('checklist ISO 9001 com opt-in: régua do cluster agendada (5 e-mails)');
+
   // WhatsApp
   assert.equal(await (await get('/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=verifica&hub.challenge=42', {})).text(), '42');
   const corpo = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: { contacts: [{ wa_id: '5554988887777', profile: { name: 'Carlos' } }], messages: [{ from: '5554988887777', id: 'wamid.1', timestamp: '1763500000', type: 'text', text: { body: 'Olá! Vim pela página ISO 9001:2026 (/iso-9001-2026)' } }] } }] }] });
@@ -157,6 +165,9 @@ try {
   assert.match(htmlPn, /Construtora Exemplo/); assert.doesNotMatch(htmlPn, /Ligações agendadas/);
   assert.match(htmlPn, /Nada pendente/);
   assert.match(htmlPn, /Funil \(30 dias\)/);
+  assert.match(htmlPn, /Sequências de e-mail/);
+  assert.match(htmlPn, /EAD_EMAIL_ONBOARDING/);
+  assert.match(htmlPn, /action="\/admin\/crescimento\/teste-sequencia"/);
   assert.doesNotMatch(htmlPn, /aud@teste\.test|Carlos/, 'dado pessoal no painel');
   const form = (b, h) => fetch(B + '/admin/crescimento/tarefa', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...h }, body: new URLSearchParams(b) });
   assert.equal((await form({ chave: 'perfil-google', status: 'feita' }, {})).status, 401);
