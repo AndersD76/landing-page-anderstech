@@ -110,7 +110,11 @@ export function faqDoCurso(c, resumo) {
       resumo?.modelos ? `${qtd(resumo.modelos, 'modelo', 'modelos')} para baixar` : null, 'a avaliação final', 'o certificado'].filter(Boolean);
     itens.push(['Quanto custa e o que está incluído?', `${moeda(c.preco)}, pago uma vez só (não é assinatura). Inclui ${conteudo.slice(0, -1).join(', ')} e ${conteudo[conteudo.length - 1]}, com acesso vitalício. Antes de pagar dá para fazer a 1ª aula grátis; depois de pagar, ainda vale a garantia de 7 dias.`]);
   }
+  // A objeção "funciona para mim?" tem resposta mesmo sem o campo publico no banco
+  // (QA, 15/12/2026): sem ele, a resposta não inventa perfil e aponta a 1ª aula
+  // grátis, que é o jeito real de conferir antes de pagar.
   if (c?.publico) itens.push(['Para quem é o curso?', String(c.publico).replace(/\.$/, '') + '.']);
+  else if (c?.titulo) itens.push(['Para quem é o curso?', `Para quem quer estudar ${c.titulo} no próprio ritmo. Se não tiver certeza de que serve para você, faça a 1ª aula grátis antes de comprar: ela abre com a conta de aluno, sem pagamento.`]);
   return [...itens, ...FAQ_CURSO];
 }
 
