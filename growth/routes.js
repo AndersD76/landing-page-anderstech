@@ -26,6 +26,7 @@ import { dados as dadosPbqph } from '../pbqph/dados.js';
 import { readFileSync } from 'node:fs';
 import { chaveServicoOk, dadosPainel, htmlPainel, mudarStatusTarefa } from './painel.js';
 import { painelPagamentos } from '../ead/liberacao.js';
+import { moderarDepoimento } from '../ead/depoimentos.js';
 
 const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
 const resend = criarResend(); // recusa do Resend vira erro (config/email.js)
@@ -321,6 +322,14 @@ export function router({ adminAuth, send404 }) {
     if (!chaveServicoOk(req)) return res.status(401).json({ ok: false, error: 'Não autorizado' });
     if (!sql) return res.status(503).json({ ok: false, error: 'Banco indisponível' });
     const r2 = await mudarStatusTarefa(sql, String((req.body || {}).chave || ''), String((req.body || {}).status || ''));
+    res.status(r2.ok ? 200 : 400).json(r2);
+  });
+  // Depoimento de aluno: nada vai ao ar sem esta aprovação (ead/depoimentos.js).
+  r.post('/admin/crescimento/depoimento', express.urlencoded({ extended: false, limit: '10kb' }), async (req, res) => {
+    if (!chaveServicoOk(req)) return res.status(401).json({ ok: false, error: 'Não autorizado' });
+    if (!sql) return res.status(503).json({ ok: false, error: 'Banco indisponível' });
+    const b = req.body || {};
+    const r2 = await moderarDepoimento(sql, String(b.id || ''), String(b.acao || ''));
     res.status(r2.ok ? 200 : 400).json(r2);
   });
 

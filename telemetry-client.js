@@ -94,6 +94,17 @@
   }
   var ROTA = meta("at-rota") || location.pathname;
   var ORIGEM = meta("at-origem") || (document.title || "").split("—")[0].trim() || ROTA;
+  // Teste A/B do título da home (growth/titulo-ab.js): o servidor marca a variação
+  // mostrada em data-titulo-ab. Sem o teste ligado o atributo não existe e nada muda.
+  var TITULO_VAR = (function () {
+    var h = document.querySelector("[data-titulo-ab]");
+    var v = h ? h.getAttribute("data-titulo-ab") : "";
+    return /^v[0-9]$/.test(v || "") ? v : null;
+  })();
+  function comTitulo(props) {
+    if (TITULO_VAR && props && !props.titulo_var) props.titulo_var = TITULO_VAR;
+    return props;
+  }
 
   /* ---------- sessao ----------
      O anonymous_id e identificador de DISPOSITIVO e vive para sempre: sem
@@ -237,7 +248,7 @@
       utm_medium: utm.utm_medium || null,
       utm_campaign: utm.utm_campaign || null,
       utm_content: utm.utm_content || null,
-      props: props || {}
+      props: comTitulo(props || {})
     };
     if (extra && extra.email) e.email = extra.email;
     if (extra && extra.telefone) e.telefone = extra.telefone;
@@ -281,7 +292,7 @@
     if (jaEnviado.page_view || interno()) return;
     jaEnviado.page_view = 1;
     var com = consentimento() === "sim";
-    var props = { path: ROTA, origem: ORIGEM, contagem: "sem_cookie" };
+    var props = comTitulo({ path: ROTA, origem: ORIGEM, contagem: "sem_cookie" });
     if (com) props.referrer = String(document.referrer || "").slice(0, 200);
     postar([{
       event: "page_view",

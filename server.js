@@ -40,6 +40,7 @@ import { urlsMotor, paginasPublicadas } from './organico/paginas.js';
 import { ISCAS } from './organico/iscas.js';
 import { REQUISITOS, slugRequisito } from './organico/normas.js';
 import { partesSitemap, xmlUrlset, xmlIndice } from './sitemap.js';
+import { tituloAbAtivo, sortearTitulo, aplicarTitulo } from './growth/titulo-ab.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -228,7 +229,10 @@ app.get(/^\/[A-Za-z0-9._-]+\.(css|js|txt|ico|png|webmanifest)$/, (req, res, next
   // Arquivos soltos na raiz: whitelist explicita + os .txt de verificacao de
   // buscador, que precisam ficar acessiveis pelo nome exato que o servico exige.
   if (ARQUIVOS_PUBLICOS.has(req.path) || /^\/[a-z0-9]{32}\.txt$/.test(req.path)) {
-    return res.sendFile(join(__dirname, req.path.slice(1)), { maxAge: '7d' }, err => err && next());
+    // `root` em vez do caminho absoluto: sem ele o `send` confere "arquivo oculto"
+    // em TODO o caminho, e um checkout dentro de pasta com ponto (.claude/worktrees)
+    // respondia 404 no /robots.txt e derrubava test/seguranca.test.js (13/12/2026).
+    return res.sendFile(req.path.slice(1), { root: __dirname, maxAge: '7d' }, err => err && next());
   }
   next();
 });
@@ -243,7 +247,9 @@ app.get(/^\/[A-Za-z0-9._-]+\.(css|js|txt|ico|png|webmanifest)$/, (req, res, next
 // validado no glossario. O Map morre no restart, que coincide com o deploy.
 const pageCache = new Map();
 
-function sendPage(filePath, res, urlPath) {
+// `ajuste` muda o HTML já memorizado a cada requisição (título A/B da home): a
+// página que varia por visita não pode ficar em cache compartilhado.
+function sendPage(filePath, res, urlPath, ajuste) {
   try {
     const chave = urlPath || filePath;
     let html = pageCache.get(chave);
@@ -251,8 +257,8 @@ function sendPage(filePath, res, urlPath) {
       html = injectShared(readFileSync(filePath, 'utf8'), urlPath);
       pageCache.set(chave, html);
     }
-    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
-    res.type('html').send(html);
+    res.set('Cache-Control', ajuste ? 'private, no-cache' : 'public, max-age=300, stale-while-revalidate=86400');
+    res.type('html').send(ajuste ? ajuste(html) : html);
   } catch { return false; }
   return true;
 }
@@ -1101,7 +1107,9 @@ app.use((req, res) => {
     if (file && sendPage(file, res, clean)) return;
     return send404(res);
   }
-  sendPage(join(__dirname, 'index.html'), res);
+  // Título da home em teste A/B (growth/titulo-ab.js), só com TITULO_AB=true.
+  sendPage(join(__dirname, 'index.html'), res, undefined,
+    tituloAbAtivo() ? (html) => aplicarTitulo(html, sortearTitulo()) : undefined);
 });
 
 app.listen(PORT, () => console.log(`Anders Tech running on :${PORT}`));

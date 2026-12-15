@@ -96,7 +96,7 @@
       "name": "Quanto custa a certificação ISO 9001?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Não existe preço de tabela, e quem te der um número antes de olhar a operação está chutando. O custo tem duas partes separadas: a consultoria (implantação) e a auditoria da certificadora, que é uma empresa terceira e cobra à parte. O que faz variar: número de colaboradores, quantidade de processos no escopo, quantas unidades entram, e principalmente o quanto já existe organizado — empresa que já tem procedimento e registro anda muito mais rápido que empresa que começa do zero. A consultoria também pode ser contratada pela plataforma Unio do Sebrae, onde a empresa usa cupom de desconto conforme os critérios do Sebrae. Detalhei o que compõe o custo em quanto custa a certificação ISO, e dá para simular o retorno na calculadora de ROI."
+        "text": "O custo tem duas partes separadas: a consultoria e a auditoria da certificadora, que é uma empresa terceira e cobra à parte. A consultoria é cobrada por hora: __VALOR_HORA__ por hora, com acréscimos que se somam pelo porte da empresa, pela distância de Passo Fundo e, na ISO 9001 e no PBQP-H, quando a empresa projeta o produto. A implantação da ISO 9001 tem 120 horas e parte de __PRECO_PARTIDA_iso-9001__; a auditoria interna parte de __PRECO_PARTIDA_auditoria-interna__. Em anderstech.net/contratar você vê o valor exato para a sua empresa e cidade, com Pix, cartão ou boleto em até 12x. Também dá para contratar pela plataforma Unio do Sebrae, com cupom de desconto conforme os critérios do Sebrae."
       }
     },
     {
@@ -121,6 +121,22 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "O certificado tem validade e exige auditoria de manutenção periódica e recertificação. Sistema que foi montado só para passar na auditoria começa a se desmanchar já na primeira manutenção, e aí a empresa paga tudo de novo. É por isso que eu não entrego manual pronto: o SGQ é construído com a equipe para que ela consiga tocá-lo sozinha. Auditoria interna, análise crítica e tratamento de não-conformidade viram rotina da casa. Se fizer sentido, sigo com acompanhamento periódico — mas o objetivo declarado é a sua empresa não depender de mim para manter a certificação."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "A consultoria garante o certificado?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Não, e ninguém pode garantir: quem decide a certificação é o organismo certificador, uma empresa terceira escolhida e contratada por você. A consultoria prepara a empresa, faz a auditoria interna antes e acompanha a equipe no dia da auditoria da certificadora."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "E se eu me arrepender depois de contratar?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Contratando pelo site, você tem 7 dias depois do aceite para desistir, com devolução integral do valor pago, desde que nenhuma atividade tenha sido feita a seu pedido nesse período. É a cláusula 9 do contrato, que você lê antes de pagar."
       }
     },
     {
@@ -170,14 +186,16 @@
       <a href="#como-funciona">Como funciona</a>
       <a href="#servicos">Serviços</a>
       <a href="#faq">Dúvidas</a>
-      <a href="#sobre">Sobre</a>
+      <a href="/precos">Preços</a>
       <a href="/blog">Conteúdo</a>
       <a href="#contato">Contato</a>
     </nav>
     <div class="nav-cta">
       <a href="tel:+5554999648368" class="nav-phone" aria-label="Ligar para (54) 99964-8368" style="color:rgba(255,255,255,.8);font-size:13px;font-weight:500;text-decoration:none;display:flex;align-items:center;gap:5px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span class="nav-phone-num">(54) 99964-8368</span></a>
       <a href="/portal" class="btn btn-out-light" style="padding:12px 20px;font-size:13px;border-color:rgba(255,255,255,.25)"><span>Portal</span></a>
-      <a href="https://cal.com/daniel-anders-emx5kl" target="_blank" rel="noopener" class="btn btn-red"><span>Agendar Conversa</span></a>
+      <!-- 13/12/2026: "Agendar Conversa" (cal.com) era o botão vermelho do menu e competia
+           com o WhatsApp. A agenda continua como link de texto no hero e no contato. -->
+      <a href="#" data-wa data-at-local="nav" class="btn btn-red"><span>WhatsApp</span></a>
       <button class="nav-toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
       </button>
@@ -192,7 +210,8 @@
   <a href="#sobre"><i>05</i> Sobre</a>
   <a href="#treinamentos"><i>06</i> Cursos</a>
   <a href="/blog"><i>07</i> Conteúdo</a>
-  <a href="#contato"><i>08</i> Contato</a>
+  <a href="/precos"><i>08</i> Preços</a>
+  <a href="#contato"><i>09</i> Contato</a>
   <!-- CTA do menu mobile passa a ser o WhatsApp, igual ao do hero: um CTA só. -->
   <a href="#" data-wa data-at-local="menu-mobile" class="btn btn-red btn-lg"><span>Falar no WhatsApp</span></a>
 </nav>
@@ -214,7 +233,7 @@
         <span class="mrow">Passo Fundo · Erechim · RS</span>
       </div>
 
-      <h1>
+      <h1 data-titulo-home="v0">
         <span class="blk">Sua certificação</span>
         <span class="blk"><em>ISO 9001</em></span>
         <span class="blk" style="white-space:nowrap">sem <span class="red">parar a fábrica</span></span>
@@ -223,7 +242,8 @@
            o desconto da Unio varia por campanha e tem teto duplo (valor e
            percentual), entao numero fixo aqui vira promessa que o Sebrae pode
            nao honrar. "Sebraetec" saiu: a plataforma se chama Unio. -->
-      <p class="hero-sub">Implantação de ISO 9001 e PBQP-H para indústrias e construtoras do Rio Grande do Sul. Atendimento direto ou <strong>pela plataforma Unio</strong>, com cupom de desconto do Sebrae. Passo Fundo, Erechim e região.</p>
+      <!-- REVISAR: subtítulo com o "como" (13/12/2026), tirado dos três passos de #como-funciona. -->
+      <p class="hero-sub">Para indústrias e construtoras do RS: diagnóstico da operação, implantação junto com a sua equipe e acompanhamento no dia da auditoria. ISO 9001 e PBQP-H, a até 300 km de Passo Fundo, direto ou <strong>pela plataforma Unio</strong> do Sebrae.</p>
       <!-- UM CTA dominante (FASE 2). A agenda e o telefone continuam existindo, mas
            como texto discreto: canal que funciona não se joga fora, só deixa de
            competir com o WhatsApp pela atenção. data-wa faz o app.js montar o link,
@@ -237,6 +257,8 @@
         <a href="https://cal.com/daniel-anders-emx5kl?utm_source=anderstech&amp;utm_medium=agenda&amp;utm_campaign=home" target="_blank" rel="noopener">Agendar uma conversa</a>
         <span aria-hidden="true">·</span>
         <a href="tel:+5554999648368">(54) 99964-8368</a>
+        <span aria-hidden="true">·</span>
+        <a href="/contratar" data-cta-produto="home-hero-preco">Ver o preço da consultoria</a>
       </p>
       <div class="hero-tools">
         <a href="/calculadora-roi-certificacao" class="hero-tool" data-track="calculadora_roi">
@@ -406,38 +428,27 @@
   </div>
 </section>
 
-<!-- ============ DIFERENCIAL ============ -->
+<!-- ============ O QUE VOCÊ GANHA ============ -->
+<!-- NOTA: até 13/12/2026 esta seção era um "readout · caso real" com 18 meses, 25.000
+     mensagens e retrabalho a 400% da meta. Os mesmos números já tinham saído do hero e
+     do case por falta de fonte (PROVA-PENDENTE.md) e nada no repositório os sustenta.
+     Não voltam sem cliente autorizado em config/prova.js. Os três itens abaixo repetem
+     o que o método (#como-funciona) e o FAQ já dizem, sem número. -->
 <section class="section diff" id="diferencial">
   <div class="hero-bg"><span class="g1"></span><span class="grid"></span></div>
-  <div class="wrap diff-grid">
-    <div class="diff-copy reveal">
-      <div class="sec-index" style="color:var(--on-navy-mute);margin-bottom:18px"><b style="color:var(--red-accent)">04</b> / DIFERENCIAL</div>
-      <span class="tag light">Diagnóstico real</span>
-      <h2>Baseado em dados. Não em formulário.</h2>
-      <p class="diff-lead">Em um projeto recente, analisamos <b>18 meses de operação</b> e mais de <b>25.000 mensagens</b> trocadas entre as equipes. O retrabalho rodava a mais de <b>400% da meta</b> — e ninguém tinha enxergado isso na papelada.</p>
-      <p class="diff-quote">Consultor tradicional preenche formulário. A <b>Anders Tech encontra o problema real</b> nos seus dados.</p>
-    </div>
-
-    <div class="console reveal" id="console">
-      <div class="console-h"><span>Readout · <b>caso real</b></span><span>SGQ-001</span></div>
-
-      <div class="cblk">
-        <div class="cblk-top"><span class="cblk-lbl">Retrabalho medido</span><span class="cblk-val" data-count="400">0</span></div>
-        <div class="cblk-top" style="margin-bottom:12px"><span class="cblk-lbl" style="color:var(--red-accent)">% acima da meta</span></div>
-        <div class="barwrap"><span class="meta"></span><span class="fill" data-bar="100"></span></div>
-      </div>
-
-      <div class="cblk">
-        <div class="cblk-top"><span class="cblk-lbl">Janela analisada</span><span class="cblk-val" data-count="18">0</span></div>
-        <div class="cblk-top" style="margin-bottom:10px"><span class="cblk-lbl">meses de histórico contínuo</span></div>
-        <div class="timeline" id="timeline"></div>
-      </div>
-
-      <div class="cblk">
-        <div class="cblk-top"><span class="cblk-lbl">Mensagens processadas</span><span class="cblk-val"><span data-count="25">0</span><span>.000+</span></span></div>
-        <div class="dotfield" id="dotfield"></div>
+  <div class="wrap" style="position:relative;z-index:3">
+    <div class="sec-head reveal">
+      <div class="sec-index" style="color:var(--on-navy-mute)"><b style="color:var(--red-accent)">04</b> / O QUE VOCÊ GANHA</div>
+      <div class="sec-title">
+        <span class="tag light">Sem parar a fábrica</span>
+        <h2>Um sistema que a sua equipe mantém depois que eu saio</h2>
       </div>
     </div>
+    <ul class="ganhos">
+      <li class="reveal"><b>A produção não para</b><span>Encontros curtos com líder, operador e qualidade, marcados em torno da produção. O procedimento sai do que a equipe já faz, não de rotina inventada.</span></li>
+      <li class="reveal"><b>A equipe toca o sistema sozinha</b><span>Auditoria interna, análise crítica e tratamento de não conformidade viram rotina da casa. O objetivo declarado é você não depender de consultor para manter o certificado.</span></li>
+      <li class="reveal"><b>Do seu lado no dia da auditoria</b><span>Auditoria interna antes, para achar o problema primeiro, preparação da equipe e acompanhamento na auditoria da certificadora.</span></li>
+    </ul>
   </div>
 </section>
 
@@ -455,14 +466,46 @@
   </div>
 </section>
 
+<!-- ============ COMO CONTRATAR ============ -->
+<!-- REVISAR: bloco de oferta (13/12/2026). Preços vêm de consultoria/preco.js pelos
+     marcadores de preço do inject.js; a garantia é a cláusula 9 do contrato. -->
+<section class="section contratar-home" id="como-contratar">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-index"><b>06</b> / COMO CONTRATAR</div>
+      <div class="sec-title">
+        <span class="tag">Preço por hora, sem surpresa</span>
+        <h2>Comece por uma conversa. O preço você já sabe antes.</h2>
+      </div>
+    </div>
+    <div class="oferta-home reveal">
+      <div class="oh-texto">
+        <p class="oh-preco"><b>__VALOR_HORA__</b> por hora de consultoria</p>
+        <ul class="oh-lista">
+          <li>Auditoria interna (16 h): a partir de <b>__PRECO_PARTIDA_auditoria-interna__</b></li>
+          <li>Implantação da ISO 9001 ou do PBQP-H (120 h): a partir de <b>__PRECO_PARTIDA_iso-9001__</b></li>
+          <li>Manutenção do sistema da qualidade (16 h por mês): a partir de <b>__PRECO_PARTIDA_manutencao-sgq__</b></li>
+        </ul>
+        <p class="oh-nota">Os acréscimos de porte, distância e projeto se somam ao valor de partida. Inclui deslocamento, hospedagem e alimentação nas visitas; não inclui as taxas da certificadora. Pix, cartão ou boleto em até 12x.</p>
+      </div>
+      <div class="oh-acao">
+        <a href="#" data-wa data-at-local="oferta" class="btn btn-red btn-lg"><span>Falar com o Anders no WhatsApp</span></a>
+        <p class="oh-link">Já sabe o que quer? <a href="/contratar" data-cta-produto="home-oferta-contratar">Veja o valor exato para a sua empresa e contrate pelo site</a>.</p>
+        <p class="oh-garantia" data-garantia><b>7 dias para desistir.</b> Contratando pelo site, você pode desistir em até 7 dias depois do aceite, com devolução integral, se nenhuma atividade tiver sido feita a seu pedido (cláusula 9 do contrato).</p>
+        <p class="oh-link">Micro ou pequena empresa? Dá para contratar pela <a href="/unio">plataforma Unio do Sebrae</a>, com cupom de desconto.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ============ FAQ ============ -->
 
 <section class="section faq" id="faq">
   <div class="wrap">
     <div class="sec-head reveal">
-      <div class="sec-index"><b>06</b> / PERGUNTAS FREQUENTES</div>
+      <div class="sec-index"><b>07</b> / PERGUNTAS FREQUENTES</div>
       <div class="sec-title">
-        <span class="tag">As cinco que sempre aparecem</span>
+        <span class="tag">As que sempre aparecem</span>
         <h2>O que costuma travar a decisão</h2>
       </div>
     </div>
@@ -471,9 +514,11 @@
       <details class="faq-item reveal">
         <summary>Quanto custa a certificação ISO 9001?</summary>
         <div class="faq-answer">
-          <p>Não existe preço de tabela, e quem te der um número antes de olhar a operação está chutando. O custo tem <strong>duas partes separadas</strong>: a consultoria (implantação) e a auditoria da certificadora, que é uma empresa terceira e cobra à parte.</p>
-          <p>O que faz variar: número de colaboradores, quantidade de processos no escopo, quantas unidades entram, e principalmente <strong>o quanto já existe organizado</strong> — empresa que já tem procedimento e registro anda muito mais rápido que empresa que começa do zero.</p>
-          <p>A consultoria também pode ser contratada pela <a href="/unio"><strong>plataforma Unio</strong></a> do Sebrae, onde a empresa usa cupom de desconto conforme os critérios do Sebrae. Detalhei o que compõe o custo em <a href="/quanto-custa-certificacao-iso">quanto custa a certificação ISO</a>, e dá para simular o retorno na <a href="/calculadora-roi-certificacao">calculadora de ROI</a>.</p>
+          <!-- NOTA: até 13/12/2026 esta resposta dizia "não existe preço de tabela", e o
+               /contratar calcula o preço na hora desde 18/11/2026. -->
+          <p>O custo tem <strong>duas partes separadas</strong>: a consultoria e a auditoria da certificadora, que é uma empresa terceira e cobra à parte.</p>
+          <p>A consultoria é cobrada por hora: <strong>__VALOR_HORA__ por hora</strong>, com acréscimos que se somam pelo porte da empresa, pela distância de Passo Fundo e, na ISO 9001 e no PBQP-H, quando a empresa projeta o produto. A implantação da ISO 9001 tem 120 horas e parte de <strong>__PRECO_PARTIDA_iso-9001__</strong>; a auditoria interna parte de <strong>__PRECO_PARTIDA_auditoria-interna__</strong>.</p>
+          <p>Em <a href="/contratar" data-cta-produto="home-faq-preco"><strong>contratar</strong></a> você vê o valor exato para a sua empresa e cidade, com Pix, cartão ou boleto em até 12x. Também dá para contratar pela <a href="/unio"><strong>plataforma Unio</strong></a> do Sebrae, com cupom de desconto conforme os critérios do Sebrae. O que compõe o custo da certificação está em <a href="/quanto-custa-certificacao-iso">quanto custa a certificação ISO</a>.</p>
         </div>
       </details>
 
@@ -505,6 +550,22 @@
       </details>
 
       <details class="faq-item reveal">
+        <summary>A consultoria garante o certificado?</summary>
+        <div class="faq-answer">
+          <p><strong>Não, e ninguém pode garantir:</strong> quem decide a certificação é o organismo certificador, uma empresa terceira escolhida e contratada por você.</p>
+          <p>A consultoria prepara a empresa, faz a auditoria interna antes e acompanha a equipe no dia da auditoria da certificadora.</p>
+        </div>
+      </details>
+
+      <details class="faq-item reveal">
+        <summary>E se eu me arrepender depois de contratar?</summary>
+        <div class="faq-answer">
+          <p>Contratando pelo site, você tem <strong>7 dias depois do aceite</strong> para desistir, com devolução integral do valor pago, desde que nenhuma atividade tenha sido feita a seu pedido nesse período.</p>
+          <p>É a cláusula 9 do <a href="/contrato-consultoria">contrato</a>, que você lê antes de pagar.</p>
+        </div>
+      </details>
+
+      <details class="faq-item reveal">
         <summary>Serve para o meu porte de empresa?</summary>
         <div class="faq-answer">
           <p>A ISO 9001 é <strong>proporcional</strong>: a norma exige que o sistema seja adequado ao contexto e ao tamanho da organização. Empresa pequena não precisa da mesma estrutura documental de uma multinacional — precisa da estrutura que dá conta dos processos dela.</p>
@@ -530,7 +591,7 @@
       <figcaption class="fig-id"><b>Daniel Anders</b><span>ENG. ELETRICISTA</span></figcaption>
     </figure>
     <div class="sobre-copy reveal">
-      <div class="sec-index"><b>07</b> / SOBRE</div>
+      <div class="sec-index"><b>08</b> / SOBRE</div>
       <span class="tag" style="margin-top:18px">Quem conduz</span>
       <h2>Mentalidade de engenheiro.<br/>Visão de negócio.</h2>
       <div class="role">Engenheiro Eletricista · Consultor ISO 9001 · desde 2004</div>
@@ -548,7 +609,7 @@
 <section class="section blog" id="conteudo">
   <div class="wrap">
     <div class="sec-head reveal">
-      <div class="sec-index"><b>08</b> / CONTEÚDO</div>
+      <div class="sec-index"><b>09</b> / CONTEÚDO</div>
       <div class="sec-title">
         <span class="tag">Sem enrolação</span>
         <h2>Para decidir com clareza</h2>
@@ -580,7 +641,7 @@
   <div class="hero-bg"><span class="g1"></span><span class="grid"></span></div>
   <div class="wrap">
     <div class="sec-head reveal">
-      <div class="sec-index" style="color:var(--on-navy-mute)"><b style="color:var(--red-accent)">09</b> / TREINAMENTOS</div>
+      <div class="sec-index" style="color:var(--on-navy-mute)"><b style="color:var(--red-accent)">10</b> / TREINAMENTOS</div>
       <div class="sec-title">
         __PROMO_TAG__
         <h2 style="color:#fff">__TREIN_TITULO__</h2>
@@ -675,16 +736,11 @@
   <div class="hero-bg"><span class="g1"></span><span class="grid"></span></div>
   <div class="wrap contato-grid">
     <div class="reveal">
-      <div class="sec-index" style="color:var(--on-navy-mute)"><b style="color:var(--red-accent)">10</b> / CONTATO</div>
+      <div class="sec-index" style="color:var(--on-navy-mute)"><b style="color:var(--red-accent)">11</b> / CONTATO</div>
       <h2>Vamos conversar sobre a sua operação?</h2>
       <p class="contato-lead">Conte rapidamente o seu cenário. Respondemos com um diagnóstico inicial honesto — sem compromisso.</p>
       <div class="opt">
-        <a href="https://cal.com/daniel-anders-emx5kl" target="_blank" rel="noopener" class="optc">
-          <span class="oi cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg></span>
-          <div class="ot"><b>Agendar diagnóstico</b><span>30 min · gratuito · sem compromisso</span></div>
-          <span class="oa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg></span>
-        </a>
-        <a href="#" data-wa class="optc">
+        <a href="#" data-wa data-at-local="contato" class="optc">
           <span class="oi wa"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163a11.867 11.867 0 0 1-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 0 1 8.413 3.488 11.82 11.82 0 0 1 3.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 0 1-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884a9.86 9.86 0 0 0 1.51 5.26l-.999 3.648 3.978-1.207z"/></svg></span>
           <div class="ot"><b>WhatsApp</b><span>resposta rápida · horário comercial</span></div>
           <span class="oa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg></span>
@@ -695,6 +751,7 @@
           <span class="oa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg></span>
         </a>
       </div>
+      <p class="hero-alt" style="margin-top:16px">Prefere marcar horário? <a href="https://cal.com/daniel-anders-emx5kl?utm_source=anderstech&amp;utm_medium=agenda&amp;utm_campaign=home_contato" target="_blank" rel="noopener">Agendar um diagnóstico de 30 min</a></p>
     </div>
 
     <form class="form-card reveal" id="contactForm" novalidate>
@@ -762,7 +819,9 @@
       <h3>Navegação</h3>
       <ul>
         <li><a href="#servicos">Serviços</a></li>
-        <li><a href="#diferencial">Diferencial</a></li>
+        <li><a href="#diferencial">O que você ganha</a></li>
+        <li><a href="/contratar">Preço da consultoria</a></li>
+        <li><a href="/precos">Preços</a></li>
         <li><a href="#sobre">Sobre</a></li>
         <li><a href="/blog">Conteúdo</a></li>
         <li><a href="#contato">Contato</a></li>
@@ -822,7 +881,7 @@
 </footer>
 
 <!-- WHATSAPP FAB -->
-<a href="#" data-wa class="wa-fab" aria-label="Falar no WhatsApp">
+<a href="#" data-wa data-at-local="fab" class="wa-fab" aria-label="Falar no WhatsApp">
   <svg viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163a11.867 11.867 0 0 1-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 0 1 8.413 3.488 11.82 11.82 0 0 1 3.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 0 1-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884a9.86 9.86 0 0 0 1.51 5.26l-.999 3.648 3.978-1.207zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
 </a>
 
@@ -856,8 +915,9 @@
 
 <!-- STICKY CTA MOBILE -->
 <div class="sticky-cta" id="stickyCta">
-  <a class="sc-main" href="https://cal.com/daniel-anders-emx5kl" target="_blank" rel="noopener">Agendar diagnóstico gratuito</a>
-  <a class="sc-wa" href="https://wa.me/5554999648368?text=Oi%2C%20vim%20pelo%20site%20da%20Anders%20Tech." target="_blank" rel="noopener" aria-label="Falar no WhatsApp">
+  <!-- 13/12/2026: o botão grande era a agenda (cal.com); o WhatsApp é o CTA dominante. -->
+  <a class="sc-main" href="#" data-wa data-at-local="sticky">Falar no WhatsApp</a>
+  <a class="sc-wa" href="#" data-wa data-at-local="sticky-icone" aria-label="Falar no WhatsApp">
     <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163a11.867 11.867 0 0 1-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 0 1 8.413 3.488 11.82 11.82 0 0 1 3.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 0 1-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884a9.86 9.86 0 0 0 1.51 5.26l-.999 3.648 3.978-1.207z"/></svg>
   </a>
 </div>
@@ -867,11 +927,11 @@
   body{padding-bottom:70px}
   .wa-fab{display:none!important}
   .sticky-cta{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:84;gap:10px;align-items:stretch;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#0b1730;box-shadow:0 -8px 28px rgba(11,23,48,.35)}
-  .sticky-cta .sc-main{flex:1;display:flex;align-items:center;justify-content:center;background:#c5383c;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:13px 8px}
+  .sticky-cta .sc-main{flex:1;display:flex;align-items:center;justify-content:center;background:#1f9d55;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:13px 8px}
   .sticky-cta .sc-wa{width:50px;display:grid;place-items:center;background:#25D366;color:#fff;flex:none}
 }
 </style>
-<script>!function(){var b=document.getElementById("stickyCta");if(!b)return;b.addEventListener("click",function(e){var a=e.target.closest("a");if(!a)return;var w=a.classList.contains("sc-wa");if(typeof gtag==="function")gtag("event",w?"contact_whatsapp":"diagnosis_click",{event_category:"engagement",event_label:"sticky_mobile"});if(typeof plausible==="function")plausible(w?"whatsapp_sticky":"diagnosis_sticky")})}()</script>
+<script>!function(){var b=document.getElementById("stickyCta");if(!b)return;b.addEventListener("click",function(e){if(!e.target.closest("a"))return;if(typeof gtag==="function")gtag("event","contact_whatsapp",{event_category:"engagement",event_label:"sticky_mobile"});if(typeof plausible==="function")plausible("whatsapp_sticky")})}()</script>
 
 <script defer src="app.js"></script>
 </body>

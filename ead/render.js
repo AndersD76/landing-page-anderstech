@@ -10,8 +10,9 @@
 // script de curso-detail.html não a redesenha mais: o redesenho no navegador já
 // apagou a aula grátis, a garantia e a FAQ uma vez (01/12/2026).
 
-import { CURSOS, tituloDeBusca } from './catalogo.js';
+import { CURSOS, tituloDeBusca, origemCurso, precoAnterior, MIN_ALUNOS_PROVA } from './catalogo.js';
 import { duracaoIso, resumoDoCurso } from './aula-gratis.js';
+import { EMPRESA, waOrigem } from '../config/empresa.js';
 
 const ICONES = ['9001', 'AUD', 'P+I', '5S'];
 
@@ -39,7 +40,7 @@ export function renderGrade(cursos, promo = false) {
   return cursos.map((c, i) => {
     const preco = promo
       ? `<div><span class="price-was">${moeda(c.preco)}</span><span class="price-free">Grátis</span></div>`
-      : `<div>${c.preco_original ? `<span class="price-original">${moeda(c.preco_original)}</span>` : ''}<span class="price">${moeda(c.preco)}</span></div>`;
+      : `<div>${precoAnterior(c) ? `<span class="price-original">${moeda(precoAnterior(c))}</span>` : ''}<span class="price">${moeda(c.preco)}</span></div>`;
 
     const botao = promo
       ? `<a href="/ead/checkout/${esc(c.slug)}" class="btn-ver" style="background:var(--green)">Acessar grátis</a>`
@@ -87,7 +88,13 @@ export function descricaoDeBusca(c, resumo, promo = false) {
   return d;
 }
 
-/** Perguntas da página: as do curso (duração, pré-requisito) e as gerais. */
+/**
+ * Perguntas da página: as do curso (duração, pré-requisito, preço) e as gerais.
+ * 13/12/2026: a página respondia prazo, acesso e reembolso, mas não as outras
+ * objeções de quem vai pagar: quem ensina, o que o preço inclui, a quem pedir
+ * ajuda, se o cartão fica com o site e a nota fiscal. Toda resposta descreve o
+ * que o código faz hoje (checkout no Asaas, garantia em ead/garantia.js).
+ */
 export function faqDoCurso(c, resumo) {
   const itens = [];
   if (c?.carga_horaria) {
@@ -98,6 +105,16 @@ export function faqDoCurso(c, resumo) {
       ? 'Não. O curso não tem pré-requisito.'
       : `Recomendado: ${String(c.prerequisito).replace(/\.$/, '')}.`]);
   }
+  if (c && c.preco != null) {
+    const conteudo = [resumo?.total_aulas ? qtd(resumo.total_aulas, 'aula', 'aulas') : 'as aulas',
+      resumo?.modelos ? `${qtd(resumo.modelos, 'modelo', 'modelos')} para baixar` : null, 'a avaliação final', 'o certificado'].filter(Boolean);
+    itens.push(['Quanto custa e o que está incluído?', `${moeda(c.preco)}, pago uma vez só (não é assinatura). Inclui ${conteudo.slice(0, -1).join(', ')} e ${conteudo[conteudo.length - 1]}, com acesso vitalício. Antes de pagar dá para fazer a 1ª aula grátis; depois de pagar, ainda vale a garantia de 7 dias.`]);
+  }
+  // A objeção "funciona para mim?" tem resposta mesmo sem o campo publico no banco
+  // (QA, 15/12/2026): sem ele, a resposta não inventa perfil e aponta a 1ª aula
+  // grátis, que é o jeito real de conferir antes de pagar.
+  if (c?.publico) itens.push(['Para quem é o curso?', String(c.publico).replace(/\.$/, '') + '.']);
+  else if (c?.titulo) itens.push(['Para quem é o curso?', `Para quem quer estudar ${c.titulo} no próprio ritmo. Se não tiver certeza de que serve para você, faça a 1ª aula grátis antes de comprar: ela abre com a conta de aluno, sem pagamento.`]);
   return [...itens, ...FAQ_CURSO];
 }
 
@@ -166,7 +183,12 @@ export function renderDetalhe(c, modulos = [], promo = false, estado = {}) {
   const aula1 = modulos.flatMap(m => m.aulas || [])[0] || null;
   const matriculado = !!estado.matriculado;
   const acessar = `<a href="/ead/player/${slug}" class="btn-enrolled">Acessar curso</a>`;
-  const precoTopo = `${c.preco_original ? `<span class="price-old">${moeda(c.preco_original)}</span>` : ''}<span class="price">${moeda(c.preco)}</span>`;
+  const de = precoAnterior(c);
+  const precoTopo = `${de ? `<span class="price-old">${moeda(de)}</span>` : ''}<span class="price">${moeda(c.preco)}</span>`;
+  // Dúvida antes de pagar vai ao WhatsApp com a origem do curso (o EAD não tinha
+  // nenhum link de WhatsApp até 13/12/2026). Link de texto: não compete com o
+  // "Comprar agora", que é o botão da página.
+  const duvida = `<a href="${esc(waOrigem('/ead/curso/' + c.slug, origemCurso(c.slug)))}" target="_blank" rel="noopener" data-at-local="curso-duvida" class="link-duvida">Dúvida antes de comprar? Fale no WhatsApp</a>`;
 
   const ctaTopo = matriculado ? acessar : promo
     ? `<span class="price-was">${moeda(c.preco)}</span><span class="price-free">Grátis</span><a href="/ead/checkout/${slug}" class="btn-free">Matricular grátis</a>`
@@ -183,12 +205,13 @@ export function renderDetalhe(c, modulos = [], promo = false, estado = {}) {
 <div class="cta-card-prices"><span class="price-was-dark">${moeda(c.preco)}</span><span class="price-free-lg">Grátis</span></div>
 <a href="/ead/checkout/${slug}" class="btn-free btn-free-lg">Matricular grátis agora</a>
 <p class="cta-card-sub">Acesso vitalício. Sem cartão. Sem compromisso.</p></div>`
-      : `<div class="cta-card cta-card-paid">${c.preco_original ? `<div class="price-was-dark">${moeda(c.preco_original)}</div>` : ''}
+      : `<div class="cta-card cta-card-paid">${de ? `<div class="price-was-dark">${moeda(de)}</div>` : ''}
 <div class="price-lg">${moeda(c.preco)}</div>
 <a href="/ead/checkout/${slug}" class="btn-buy btn-buy-lg" data-cta-produto="ead-curso-comprar-rodape-${slug}">Comprar agora</a>
+<p class="cta-card-sub garantia-perto" data-garantia>${esc(TEXTO_GARANTIA)}</p>
 <p class="cta-card-sub">Pagamento via Pix, cartão ou boleto. Certificado incluso.</p>
-<p class="cta-card-sub" data-garantia>${esc(TEXTO_GARANTIA)}</p>
-<p class="cta-card-sub"><a href="${linkComecar(slug)}" data-cta-produto="ead-curso-aula-gratis-rodape-${slug}">Fazer a 1ª aula grátis antes de comprar</a></p></div>`;
+<p class="cta-card-sub"><a href="${linkComecar(slug)}" data-cta-produto="ead-curso-aula-gratis-rodape-${slug}">Fazer a 1ª aula grátis antes de comprar</a></p>
+<p class="cta-card-sub">${duvida}</p></div>`;
 
   let primeira = true;
   const ementa = modulos.map((m, i) => {
@@ -226,6 +249,23 @@ export function renderDetalhe(c, modulos = [], promo = false, estado = {}) {
 <div class="free-actions"><a href="${linkComecar(slug)}" class="btn-buy" data-cta-produto="ead-curso-aula-gratis-caixa-${slug}">Criar conta e fazer a 1ª aula</a>
 <a href="/ead/curso/${slug}/aula-gratis" class="link-previa">Ler o começo da aula</a></div></section>`;
 
+  // Prova social só real (regra 3): o número de alunos vem do banco e só aparece a
+  // partir de MIN_ALUNOS_PROVA; depoimento só o que o aluno certificado escreveu,
+  // autorizou publicar e o dono aprovou no painel (ead/depoimentos.js).
+  const prova = estado.prova || {};
+  const alunos = Number(prova.alunos) || 0;
+  const provaTopo = alunos >= MIN_ALUNOS_PROVA ? `<p class="prova-alunos">${alunos} pessoas já se matricularam neste curso.</p>` : '';
+  const depoimentos = (prova.depoimentos || []).filter(d => d && d.texto && d.nome);
+  const blocoDepoimentos = depoimentos.length ? `<section class="content-section" id="depoimentos"><h2>Quem concluiu o curso</h2>
+<div class="depo-lista">${depoimentos.map(d => `<figure class="depo"><blockquote>${esc(d.texto)}</blockquote><figcaption><b>${esc(d.nome)}</b> · aluno certificado${d.mes ? ` em ${esc(d.mes)}` : ''}</figcaption></figure>`).join('')}</div>
+<p class="depo-nota">Textos escritos por alunos que concluíram o curso e passaram na avaliação final, publicados com autorização de cada um.</p></section>` : '';
+
+  // Quem ensina: a página não dizia quem está por trás do curso (teste do cliente
+  // cético, 13/12/2026). Mesmos fatos da seção "Sobre" da home.
+  const quemEnsina = `<section class="content-section" id="quem-ensina"><h2>Quem está por trás do curso</h2>
+<div class="quem"><img src="/assets/FOTO_PERFIL_NOVA.jpg" alt="Daniel Anders" width="96" height="96" loading="lazy">
+<p class="lead-txt"><b>Daniel Anders</b>, engenheiro eletricista e consultor desde 2004, conduz a Anders Tech, consultoria de gestão da qualidade de Passo Fundo/RS que implanta ISO 9001 e PBQP-H em indústrias e construtoras. Dúvidas sobre o curso: ${duvida.replace('Dúvida antes de comprar? Fale no WhatsApp', 'fale no WhatsApp')}.</p></div></section>`;
+
   const objetivo = c.objetivo ? `<p class="lead-txt">${esc(c.objetivo)}</p>` : '';
   const descricao = c.descricao && c.descricao !== c.objetivo ? `<p class="lead-txt">${esc(c.descricao)}</p>` : '';
 
@@ -237,7 +277,9 @@ export function renderDetalhe(c, modulos = [], promo = false, estado = {}) {
 ${CURSOS[c.slug] && CURSOS[c.slug].destaque ? `<p class="sub" style="font-weight:700">${esc(CURSOS[c.slug].destaque)}</p>` : ''}
 <div class="meta"><span>${esc(c.carga_horaria)}</span><span>${qtd(r.total_modulos, 'módulo', 'módulos')}</span><span>${qtd(r.total_aulas, 'aula', 'aulas')}</span>${r.modelos ? `<span>${qtd(r.modelos, 'modelo', 'modelos')} para baixar</span>` : ''}<span>Certificado incluso</span></div>
 <div class="cta-row">${ctaTopo}</div>
-${matriculado || promo ? '' : `<p class="sub" style="font-size:14px;margin-top:12px">Pix, cartão ou boleto · acesso vitalício · certificado em PDF · ${esc(TEXTO_GARANTIA)}</p>`}
+${matriculado || promo ? '' : `<p class="garantia-topo" data-garantia>${esc(TEXTO_GARANTIA)}</p>
+<p class="sub" style="font-size:14px;margin-top:6px">Pix, cartão ou boleto · pagamento único · acesso vitalício · certificado em PDF · ${duvida}</p>`}
+${provaTopo}
 </div></section>
 <div class="wrap">
 ${video}
@@ -251,11 +293,28 @@ ${c.prerequisito ? `<div class="info-line"><b>Pré-requisito:</b> <span>${esc(c.
 ${caixaAulaGratis}
 <section class="content-section"><h2>Conteúdo programático</h2>${ementa}</section>
 <section class="content-section"><h2>Certificado</h2>
-<p class="lead-txt">Ao concluir as aulas e passar na avaliação final (${NOTA_MINIMA}% de acertos), o certificado de conclusão sai em PDF, com o seu nome, o nome do curso${c.carga_horaria ? `, a carga horária de ${esc(c.carga_horaria)}` : ''} e um código de verificação. O PDF traz o endereço onde qualquer pessoa confere o código.</p></section>
+<p class="lead-txt">Ao concluir as aulas e passar na avaliação final (${NOTA_MINIMA}% de acertos), o certificado de conclusão sai em PDF, com o seu nome, o nome do curso${c.carga_horaria ? `, a carga horária de ${esc(c.carga_horaria)}` : ''} e um código de verificação. O PDF traz o endereço onde qualquer pessoa confere o código. É certificado de curso livre: comprova o estudo, mas não é credenciamento de auditor.</p></section>
+${quemEnsina}
+${blocoDepoimentos}
 ${promo ? '' : faqCursoHtml(faqDoCurso(c, r))}
 <section class="content-section" style="text-align:center;padding:40px 0 48px">${ctaRodape}</section>
-</div>`;
+</div>
+${CSS_OFERTA_CURSO}`;
 }
+
+// Estilo dos blocos de oferta da página do curso (garantia, dúvida, quem ensina,
+// depoimentos). Vai junto do HTML porque curso-detail.html não carrega styles.css.
+const CSS_OFERTA_CURSO = '<style>'
+  + '.hero-course .garantia-topo{margin-top:14px;font-size:15px;color:#fff;background:rgba(22,163,74,.18);border-left:3px solid #16a34a;padding:8px 12px;max-width:640px;line-height:1.5}'
+  + '.hero-course .sub a.link-duvida{color:#fff;text-decoration:underline}'
+  + '.hero-course .prova-alunos{margin-top:10px;font-size:14px;color:rgba(255,255,255,.8)}'
+  + '.cta-card .garantia-perto{font-weight:600;color:#15803d}'
+  + 'a.link-duvida{color:#0b1730;font-weight:600}'
+  + '.quem{display:flex;gap:18px;align-items:flex-start}.quem img{border-radius:50%;object-fit:cover;flex:none}'
+  + '.depo-lista{display:grid;gap:14px}.depo{background:#fff;border-left:3px solid #c5383c;padding:14px 18px;margin:0}'
+  + '.depo blockquote{margin:0 0 8px;line-height:1.6}.depo figcaption{font-size:13px;color:#6b7280}.depo-nota{font-size:13px;color:#6b7280;margin-top:10px}'
+  + '@media(max-width:600px){.quem{flex-direction:column}}'
+  + '</style>';
 
 // ── Aula grátis e garantia ───────────────────────────────────────────────────
 // 01/12/2026: o curso inteiro ficava atrás do pagamento e ninguém provava antes
@@ -272,6 +331,15 @@ const FAQ_CURSO = [
   ['Tem certificado?', `Sim. Ao concluir as aulas e passar na avaliação final (${NOTA_MINIMA}% de acertos), o certificado sai em PDF, com código de verificação.`],
   ['Quais as formas de pagamento?', 'Pix, cartão de crédito ou boleto, pelo Asaas.'],
   ['E se eu não gostar?', 'Você tem 7 dias de garantia: peça o reembolso em "Meus cursos" e o valor volta pelo mesmo meio de pagamento, sem precisar justificar.'],
+  // REVISAR: as cinco abaixo entraram em 13/12/2026 (teste do cliente cético).
+  ['Quem está por trás do curso?', `A Anders Tech, consultoria de gestão da qualidade de Passo Fundo/RS (CNPJ ${EMPRESA.cnpj}), conduzida por Daniel Anders, engenheiro eletricista e consultor desde 2004, que implanta ISO 9001 e PBQP-H em indústrias e construtoras.`],
+  ['Tenho a quem perguntar se travar?', `Sim. Dúvida sobre o conteúdo, o acesso ou o pagamento vai pelo WhatsApp ${EMPRESA.whatsappFormatado}, em horário comercial.`],
+  ['O pagamento é seguro? Meu cartão fica com vocês?', 'O pagamento é processado pelo Asaas, plataforma de cobrança usada pela Anders Tech. No cartão e no boleto você paga na página segura do Asaas: o site da Anders Tech não recebe nem guarda o número do cartão. Seus dados são tratados conforme a Política de Privacidade.'],
+  ['O certificado me habilita como auditor?', 'Não. É um certificado de conclusão de curso livre, com código de verificação. Ele comprova o estudo, mas não é credenciamento de auditor por organismo acreditado.'],
+  // NOTA: a resposta da nota fiscal só promete o canal (WhatsApp). Não existe
+  // emissão automática de NFS-e para o EAD no código; se o dono ligar a emissão
+  // pelo Asaas, a resposta muda para "sai sozinha depois do pagamento".
+  ['Emite nota fiscal?', `A venda é da Anders Consultoria em Gestão Empresarial Ltda (CNPJ ${EMPRESA.cnpj}). Para receber a nota fiscal da compra, peça pelo WhatsApp ${EMPRESA.whatsappFormatado} informando o e-mail usado na compra.`],
 ];
 
 export function faqCursoHtml(itens = FAQ_CURSO) {
@@ -331,7 +399,7 @@ ${topicos.length ? `<p class="ag-nesta">Nesta aula:</p><ul class="ag-topicos">${
 <p class="ag-mini2">Já tem conta? <a href="/ead/login?redirect=${encodeURIComponent('/ead/player/' + c.slug)}">Entrar</a></p></div>`;
   const cta = `<div class="ag-cta"><b>Quer o curso completo?</b>
 <p>Mais ${Math.max(totalAulas - 1, 0)} aulas, modelos para baixar, avaliação final e certificado.</p>
-<div class="ag-preco">${c.preco_original ? `<s>${moeda(c.preco_original)}</s> ` : ''}${moeda(c.preco)}</div>
+<div class="ag-preco">${precoAnterior(c) ? `<s>${moeda(precoAnterior(c))}</s> ` : ''}${moeda(c.preco)}</div>
 <a class="ag-btn" href="/ead/checkout/${slug}" data-cta-produto="ead-aula-gratis-${slug}">Comprar o curso</a>
 <p class="ag-mini">Pix, cartão ou boleto. ${esc(TEXTO_GARANTIA)}</p>
 <p class="ag-mini"><a href="/ead/curso/${slug}">Ver o conteúdo programático do curso</a></p></div>`;
@@ -398,4 +466,29 @@ export function schemaCursos(cursos, siteUrl = 'https://anderstech.net') {
       },
     })),
   };
+}
+
+// ── /precos: coluna dos cursos (13/12/2026) ──────────────────────────────────
+// Preço de cada curso vem do banco, como na grade de /ead/cursos. Sem preço "de":
+// só o valor cobrado hoje (ou "Grátis" enquanto a promoção estiver ativa).
+export function precosCursosHtml(cursos = [], promo = false) {
+  if (!cursos.length) {
+    return '<p class="pr-vazio">Os preços dos cursos estão em <a href="/ead/cursos">Cursos online</a>.</p>';
+  }
+  const linhas = cursos.map((c) => `<li><a href="/ead/curso/${esc(c.slug)}" data-cta-produto="precos-curso-${esc(c.slug)}">${esc(c.titulo)}</a>`
+    + `<span class="pr-valor">${promo ? 'Grátis' : moeda(c.preco)}</span>`
+    + `${c.carga_horaria ? `<small>${esc(c.carga_horaria)}</small>` : ''}</li>`).join('');
+  return `<ul class="pr-cursos">${linhas}</ul>`;
+}
+
+/** Ofertas dos cursos para o OfferCatalog do /precos (preço real do banco). */
+export function ofertasCursos(cursos = [], promo = false, siteUrl = 'https://anderstech.net') {
+  return cursos.map((c) => ({
+    '@type': 'Offer',
+    url: `${siteUrl}/ead/curso/${c.slug}`,
+    price: promo ? '0.00' : Number(c.preco).toFixed(2),
+    priceCurrency: 'BRL',
+    availability: 'https://schema.org/InStock',
+    itemOffered: { '@type': 'Course', name: c.titulo, provider: { '@type': 'Organization', name: 'Anders Tech', url: siteUrl } },
+  }));
 }

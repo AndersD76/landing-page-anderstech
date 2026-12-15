@@ -2,12 +2,13 @@
 // Extraido de server.js para evitar dependencia circular com ead/routes.js
 
 import { PROMO, promoAtiva } from './promo.js';
-import { EMPRESA } from './config/empresa.js';
+import { EMPRESA, waOrigem } from './config/empresa.js';
 import { TERMOS_BY_SLUG } from './glossario/terms.js';
 import { casesPublicados, depoimentosPublicados, readoutPublicado } from './config/prova.js';
 import { classificarRota, iscaDoCluster } from './organico/taxonomia.js';
 import { blocoIsca, barraIscaCelular } from './organico/iscas.js';
-import { blocoCursos } from './ead/catalogo.js';
+import { blocoCursos, origemCurso } from './ead/catalogo.js';
+import { tabelaServicosHtml, servicosJsonLd, textoPartida, TEXTO_VALOR_HORA } from './consultoria/preco.js';
 
 // ── Google Analytics 4 (gtag.js) ──
 const GTAG_HTML = '<script async src=`https://www.googletagmanager.com/gtag/js?id=${EMPRESA.ga4}`></script>'
@@ -26,8 +27,11 @@ const NAV_HTML = '<header class="nav solid" style="position:sticky;top:0;z-index
   + '<a href="/" class="brand" aria-label="Anders Tech">'
   + '<img src="/assets/logo-horizontal-transparent-1x.png" srcset="/assets/logo-horizontal-transparent-1x.png 1x, /assets/logo-horizontal-transparent-2x.png 2x" alt="Anders Tech" width="192" height="90" decoding="async" style="height:80px;width:auto;object-fit:contain"></a>'
   + '<nav class="nav-links" aria-label="Principal">'
-  + '<a href="/#para-quem">Para quem é</a><a href="/#como-funciona">Como funciona</a><a href="/#servicos">Serviços</a><a href="/#faq">Dúvidas</a><a href="/#sobre">Sobre</a><a href="/blog">Conteúdo</a><a href="/#contato">Contato</a></nav>'
-  + '<div class="nav-cta"><a href="/portal" class="btn btn-out" style="padding:10px 18px;font-size:13px"><span>Portal</span></a><a href="/#contato" class="btn btn-red"><span>Agendar Conversa</span></a>'
+  + '<a href="/#para-quem">Para quem é</a><a href="/#como-funciona">Como funciona</a><a href="/#servicos">Serviços</a><a href="/#faq">Dúvidas</a><a href="/precos">Preços</a><a href="/blog">Conteúdo</a><a href="/#contato">Contato</a></nav>'
+  // 13/12/2026: o botão vermelho do menu levava ao formulário ("Agendar Conversa")
+  // e competia com o WhatsApp, que é a conversão do site (CLAUDE.md, §1). O href
+  // com a origem da página entra em injectShared (__WA_HREF__).
+  + '<div class="nav-cta"><a href="/portal" class="btn btn-out" style="padding:10px 18px;font-size:13px"><span>Portal</span></a><a href="__WA_HREF__" target="_blank" rel="noopener" data-at-local="nav" class="btn btn-red"><span>WhatsApp</span></a>'
   + '<button class="nav-toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false">'
   + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>'
   + '</div></div></div></header>'
@@ -43,8 +47,9 @@ const NAV_HTML = '<header class="nav solid" style="position:sticky;top:0;z-index
   + '<a href="/servicos"><i>09</i> Serviços</a>'
   + '<a href="/unio"><i>10</i> Unio (Sebrae)</a>'
   + '<a href="/ead/cursos"><i>11</i> Cursos EAD</a>'
-  + '<a href="/#contato"><i>12</i> Contato</a>'
-  + '<a href="/#contato" class="btn btn-red btn-lg"><span>Agendar Conversa</span></a></nav>'
+  + '<a href="/precos"><i>12</i> Preços</a>'
+  + '<a href="/#contato"><i>13</i> Contato</a>'
+  + '<a href="__WA_HREF__" target="_blank" rel="noopener" data-at-local="menu-mobile" class="btn btn-red btn-lg"><span>Falar no WhatsApp</span></a></nav>'
   + '<script>!function(){var t=document.getElementById("navToggle"),m=document.getElementById("mobileMenu");if(t&&m){t.addEventListener("click",function(){var o=m.classList.toggle("open");t.setAttribute("aria-expanded",String(o));document.body.style.overflow=o?"hidden":""});m.querySelectorAll("a").forEach(function(a){a.addEventListener("click",function(){m.classList.remove("open");t.setAttribute("aria-expanded","false");document.body.style.overflow=""})})}}()</script>';
 const FOOTER_HTML = '<footer class="footer"><div class="wrap footer-big">'
   + '<div class="fb-word">anders<b>tech</b></div>'
@@ -53,7 +58,7 @@ const FOOTER_HTML = '<footer class="footer"><div class="wrap footer-big">'
   + '<div class="fb-cnpj">CNPJ '+EMPRESA.cnpj+'</div></div>'
   + '<div class="wrap footer-grid">'
   + '<div class="footer-col"><h3>Navegação</h3><ul>'
-  + '<li><a href="/#servicos">Serviços</a></li><li><a href="/#diferencial">Diferencial</a></li><li><a href="/#sobre">Sobre</a></li>'
+  + '<li><a href="/#servicos">Serviços</a></li><li><a href="/precos">Preços</a></li><li><a href="/#sobre">Sobre</a></li>'
   + '<li><a href="/blog">Conteúdo</a></li><li><a href="/#contato">Contato</a></li>'
   + '<li><a href="/ead/cursos">Cursos EAD</a></li><li><a href="/glossario">Glossário da Qualidade</a></li><li><a href="/iso-9001-2026">ISO 9001:2026: o que muda</a></li><li><a href="/transicao-iso-9001-2026">Diagnóstico de transição 2026</a></li><li><a href="/calculadora-roi-certificacao">Calculadora ROI</a></li><li><a href="/checklist-iso-9001">Checklist ISO 9001</a></li><li><a href="/quanto-custa-certificacao-iso">Quanto custa a ISO 9001</a></li></ul></div>'
   // As 161 paginas de PBQP-H penduravam num unico link, em pages/pbqp-h.html:
@@ -79,21 +84,24 @@ const FOOTER_HTML = '<footer class="footer"><div class="wrap footer-big">'
   + '<div class="wrap footer-bot"><p>© 2026 ANDERS TECH · TODOS OS DIREITOS RESERVADOS</p>'
   + '<div class="fl"><a href="/termos-de-uso">Termos</a><a href="/politica-de-privacidade">Privacidade</a>'
   + '<a href="https://anderstech.net"><b>anderstech.net</b></a><a href="https://andersdev.com.br" target="_blank" rel="noopener">andersdev.com.br</a></div></div></footer>';
-const WA_FAB = '<a href="https://wa.me/'+EMPRESA.whatsapp+'?text=Oi%2C%20vim%20pelo%20site%20da%20Anders%20Tech." target="_blank" rel="noopener" class="wa-fab" data-at-local="fab" aria-label="WhatsApp" style="position:fixed;right:28px;bottom:28px;z-index:85;width:58px;height:58px;background:#25D366;display:grid;place-items:center;color:#fff;box-shadow:0 14px 32px rgba(37,211,102,.42);border-radius:50%">'
+// O href sai do servidor com a origem da página (waOrigem): antes era "Oi, vim
+// pelo site" e só o JavaScript trocava pela origem; sem JS a origem se perdia.
+const WA_FAB = '<a href="__WA_HREF__" target="_blank" rel="noopener" class="wa-fab" data-at-local="fab" aria-label="Falar no WhatsApp" style="position:fixed;right:28px;bottom:28px;z-index:85;width:58px;height:58px;background:#25D366;display:grid;place-items:center;color:#fff;box-shadow:0 14px 32px rgba(37,211,102,.42);border-radius:50%">'
   + '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163a11.867 11.867 0 0 1-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 0 1 8.413 3.488 11.82 11.82 0 0 1 3.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 0 1-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884a9.86 9.86 0 0 0 1.51 5.26l-.999 3.648 3.978-1.207z"/></svg></a>';
 
 // ── Sticky CTA mobile ──
+// 13/12/2026: o botão grande da barra era "Agendar diagnóstico gratuito" → /#contato,
+// e no /contratar tirava da página quem estava comprando. Agora o botão grande é o
+// WhatsApp com a origem (CTA dominante); o formulário continua no rodapé da home.
 const STICKY_CTA = '<div class="sticky-cta" id="stickyCta">'
-  + '<a class="sc-main" href="/#contato">Agendar diagnóstico gratuito</a>'
-  + '<a class="sc-wa" data-at-local="sticky" href="https://wa.me/'+EMPRESA.whatsapp+'?text=Oi%2C%20vim%20pelo%20site%20da%20Anders%20Tech." target="_blank" rel="noopener" aria-label="Falar no WhatsApp">'
-  + '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163a11.867 11.867 0 0 1-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 0 1 8.413 3.488 11.82 11.82 0 0 1 3.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 0 1-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884a9.86 9.86 0 0 0 1.51 5.26l-.999 3.648 3.978-1.207z"/></svg></a></div>'
+  + '<a class="sc-main" data-at-local="sticky" href="__WA_HREF__" target="_blank" rel="noopener">'
+  + '<svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M.057 24l1.687-6.163a11.867 11.867 0 0 1-1.587-5.946C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 0 1 8.413 3.488 11.82 11.82 0 0 1 3.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 0 1-5.688-1.448L.057 24zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884a9.86 9.86 0 0 0 1.51 5.26l-.999 3.648 3.978-1.207z"/></svg><span>__STICKY_TEXTO__</span></a></div>'
   + '<style>.sticky-cta{display:none}@media(max-width:760px){body{padding-bottom:70px}.wa-fab{display:none!important}'
   + '.sticky-cta{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:84;gap:10px;align-items:stretch;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#0b1730;box-shadow:0 -8px 28px rgba(11,23,48,.35)}'
-  + '.sticky-cta .sc-main{flex:1;display:flex;align-items:center;justify-content:center;background:#c5383c;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:13px 8px}'
-  + '.sticky-cta .sc-wa{width:50px;display:grid;place-items:center;background:#25D366;color:#fff;flex:none}}</style>'
-  + '<script>!function(){var b=document.getElementById("stickyCta");if(!b)return;b.addEventListener("click",function(e){var a=e.target.closest("a");if(!a)return;var w=a.classList.contains("sc-wa");'
-  + 'if(typeof gtag==="function")gtag("event",w?"contact_whatsapp":"diagnosis_click",{event_category:"engagement",event_label:"sticky_mobile"});'
-  + 'if(typeof plausible==="function")plausible(w?"whatsapp_sticky":"diagnosis_sticky")})}()</'
+  + '.sticky-cta .sc-main{flex:1;display:flex;gap:8px;align-items:center;justify-content:center;background:#1f9d55;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:13px 8px}}</style>'
+  + '<script>!function(){var b=document.getElementById("stickyCta");if(!b)return;b.addEventListener("click",function(e){if(!e.target.closest("a"))return;'
+  + 'if(typeof gtag==="function")gtag("event","contact_whatsapp",{event_category:"engagement",event_label:"sticky_mobile"});'
+  + 'if(typeof plausible==="function")plausible("whatsapp_sticky")})}()</'
   + 'script>';
 
 // O estilo vai junto: as telas do EAD (curso, cadastro, player, "Meus cursos") não
@@ -133,6 +141,7 @@ const BREADCRUMB_LABELS = {
   'glossario': 'Glossário da Qualidade',
   'quanto-custa-auditoria-interna': 'Quanto custa a auditoria interna?',
   'contratar': 'Contratar consultoria',
+  'precos': 'Preços',
   'contrato-consultoria': 'Contrato de consultoria',
   'seja-parceiro': 'Seja parceiro',
   'iso-9001-2026': 'ISO 9001:2026',
@@ -252,7 +261,8 @@ const COOKIE_BANNER = '<div id="ckBanner" role="region" aria-label="Preferência
 // origem. Arquivo separado, e nao inline, para ser cacheado entre paginas.
 // O arquivo fica 7 dias em cache: mudou o comportamento, sobe o ?v= (v=2 em
 // 05/12/2026, contagem de visitas sem depender do aviso de cookies).
-const TELEMETRIA_JS = '<script defer src="/telemetry-client.js?v=2"></' + 'script>';
+// v=3 em 13/12/2026: variação do título da home (props.titulo_var).
+const TELEMETRIA_JS = '<script defer src="/telemetry-client.js?v=3"></' + 'script>';
 
 // Origem legivel da pagina, usada na mensagem pre-preenchida do WhatsApp
 // ("Olá! Vim pela página X") e nas props dos eventos. Reaproveita os rotulos
@@ -261,6 +271,12 @@ function origemDe(urlPath) {
   if (!urlPath || urlPath === '/') return 'Home';
   const parts = urlPath.replace(/^\/|\/$/g, '').split('/').filter(Boolean);
   const chave = parts[parts.length - 1];
+  // Páginas de venda do EAD: o nome do curso, não o slug ("5s pratica industrial").
+  if (parts[0] === 'ead') {
+    if (parts[1] === 'curso' && parts[2]) return origemCurso(parts[2]) + (parts[3] === 'aula-gratis' ? ' (aula grátis)' : parts[3] === 'depoimento' ? ' (depoimento)' : '');
+    if (parts[1] === 'checkout' && parts[2] && !/^(sucesso|erro|pendente)$/.test(parts[2])) return origemCurso(parts[2], 'Checkout do curso de');
+    if (parts[1] === 'cursos') return 'Cursos EAD';
+  }
   if (parts[0] === 'glossario' && parts.length > 1) {
     return 'Glossário — ' + ((TERMOS_BY_SLUG.get(chave) || {}).termo || chave);
   }
@@ -283,7 +299,7 @@ function metasTelemetria(urlPath, html) {
 // celular (sem pop-up que bloqueie a leitura). Páginas que já são isca, de
 // checkout, legais ou internas ficam de fora; páginas do motor orgânico põem as
 // próprias (meio e fim) e marcam data-isca no HTML.
-const SEM_ISCA = /^\/(contratar|transicao-iso-9001-2026|seja-parceiro|politica-de-privacidade|termos-de-uso|politica-editorial|iscas(\/.*)?|parceiro(\/.*)?|sair(\/.*)?|ead\/(checkout|player|meus-cursos|login|registro).*|embed\/.*)?$/;
+const SEM_ISCA = /^\/(contratar|precos|transicao-iso-9001-2026|seja-parceiro|politica-de-privacidade|termos-de-uso|politica-editorial|iscas(\/.*)?|parceiro(\/.*)?|sair(\/.*)?|ead\/(checkout|player|meus-cursos|login|registro).*|embed\/.*)?$/;
 function iscaDaPagina(urlPath, html) {
   if (!urlPath || urlPath === '/' || SEM_ISCA.test(urlPath) || /data-isca=/.test(html || '')) return { fim: '', barra: '' };
   const id = iscaDoCluster(classificarRota(urlPath).cluster);
@@ -407,6 +423,15 @@ export function faixaIso2026(urlPath) {
     + '<a href="/transicao-iso-9001-2026" data-cta="faixa-2026-isca" style="color:#fff;font-weight:700;text-decoration:underline">Diagnóstico grátis</a></div>';
 }
 
+// Páginas de venda do EAD sem o rodapé compartilhado: recebem só o botão do WhatsApp.
+const SEM_FOOTER_COM_FAB = /^\/ead\/(cursos|curso\/[a-z0-9-]+|checkout\/[a-z0-9-]+)$/;
+
+/** Link do WhatsApp com a origem desta página (código de certificado não vai junto). */
+export function waDaPagina(urlPath) {
+  const rota = /^\/ead\/certificado\//.test(urlPath || '') ? '/ead/certificado' : (urlPath || '/');
+  return waOrigem(rota, rota === '/ead/certificado' ? 'Certificado' : origemDe(rota));
+}
+
 export function injectShared(html, urlPath) {
   // Idempotencia de schema: pagina que ja traz o proprio BreadcrumbList (as do
   // PBQP-H por municipio tem cinco niveis) nao recebe o generico de dois niveis
@@ -426,6 +451,10 @@ export function injectShared(html, urlPath) {
   // Páginas de serviço e de cidade indicam os cursos do assunto (ead/catalogo.js):
   // até 08/12/2026 as páginas dos cursos não recebiam link de nenhuma delas.
   const cursos = blocoCursos(urlPath);
+  // As páginas de venda do EAD têm rodapé próprio, sem #shared-footer, e por isso
+  // ficavam sem nenhum link de WhatsApp (0 links medidos em 13/12/2026). O botão
+  // flutuante entra antes do </body>, uma vez só.
+  const fabEad = SEM_FOOTER_COM_FAB.test(urlPath || '') && !/class="wa-fab"/.test(html) && !html.includes('<div id="shared-footer"></div>') ? WA_FAB : '';
   return base
     .replace('<div id="shared-footer"></div>', cursos + isca.fim + '<div id="shared-footer"></div>' + isca.barra)
     .replace('</head>', '<link rel="apple-touch-icon" href="/assets/favicon.png">'
@@ -441,7 +470,21 @@ export function injectShared(html, urlPath) {
     // #78: a home anunciava "acesso gratuito ate 29/07" com a promocao ja
     // encerrada. Agora o bloco so existe enquanto a promocao estiver ativa.
     // Banner ancorado em </body>: a home tem rodape proprio, sem #shared-footer.
-    .replace('</body>', COOKIE_BANNER + '</body>')
+    .replace('</body>', fabEad + COOKIE_BANNER + '</body>')
+    // /contratar: a tabela de serviços e a oferta em JSON-LD saem do servidor, das
+    // mesmas regras de consultoria/preco.js (a página só tinha preço depois do JS).
+    .replace('<div id="ct-tabela-servicos"></div>', tabelaServicosHtml())
+    .replace('<div id="ct-servicos-jsonld"></div>', '<script type="application/ld+json">' + JSON.stringify(servicosJsonLd()) + '</script>')
+    // Botões de WhatsApp com a origem desta página, prontos sem JavaScript. Os da
+    // home (data-wa, href="#") também: o app.js reescreve igual depois.
+    .replace(/__WA_HREF__/g, esc(waDaPagina(urlPath)))
+    .replace(/href="#"(\s+data-wa)/g, 'href="' + esc(waDaPagina(urlPath)) + '" target="_blank" rel="noopener"$1')
+    // Preço de partida em texto (/contratar, /precos, home): sai de consultoria/preco.js,
+    // para a página nunca divergir da calculadora. Marcador de serviço que não existe
+    // quebra o teste (test/oferta.test.js), não vira texto na tela.
+    .replace(/__VALOR_HORA__/g, TEXTO_VALOR_HORA)
+    .replace(/__PRECO_PARTIDA_([a-z0-9-]+)__/g, (m, slug) => textoPartida(slug) || m)
+    .replace(/__STICKY_TEXTO__/g, /^\/(contratar|precos)$/.test(urlPath || '') ? 'Dúvida? Fale no WhatsApp' : 'Falar no WhatsApp')
     // Seção 06 da home era HTML fixo de promoção: título "Grátis", badge em
     // cada card, preço riscado e bloco de pacote a R$ 0. Continuou anunciando
     // gratuidade depois de a promoção encerrar. Agora o servidor resolve.
