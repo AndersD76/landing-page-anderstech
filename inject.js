@@ -9,6 +9,22 @@ import { classificarRota, iscaDoCluster } from './organico/taxonomia.js';
 import { blocoIsca, barraIscaCelular } from './organico/iscas.js';
 import { blocoCursos } from './ead/catalogo.js';
 import { blocoPrecoERelacionados } from './organico/relacionados.js';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+// ── Versão dos estáticos pelo conteúdo (13/12/2026) ──
+// 46 páginas pediam /styles.css sem versão: cache de 7 dias com revalidação e, depois
+// de um deploy, até 7 dias de CSS velho para quem já visitou. A home pedia
+// styles.css?v=5, número trocado à mão. Agora todo HTML servido pede
+// <arquivo>?v=<hash do conteúdo>, e o servidor responde ?v= como imutável (1 ano).
+// Mudou o arquivo, muda o hash no próximo boot (o deploy reinicia o processo).
+const ESTATICOS = ['styles.css', 'app.js', 'telemetry-client.js'];
+const VERSAO = Object.fromEntries(ESTATICOS.map((f) => {
+  try { return [f, createHash('sha1').update(readFileSync(new URL('./' + f, import.meta.url))).digest('hex').slice(0, 8)]; }
+  catch { return [f, '0']; }
+}));
+const RE_ESTATICO = /(href|src)="\/?(styles\.css|app\.js|telemetry-client\.js)(?:\?v=[^"]*)?"/g;
+export { VERSAO as VERSAO_ESTATICOS };
 
 // ── Google Analytics 4 (gtag.js) ──
 const GTAG_HTML = '<script async src=`https://www.googletagmanager.com/gtag/js?id=${EMPRESA.ga4}`></script>'
@@ -486,5 +502,6 @@ export function injectShared(html, urlPath) {
       ? `<span class="tag" style="color:#16a34a">Lançamento — acesso gratuito até ${PROMO.fimCurto}</span>`
       : '')
     .replace(/__PROMO_FIM_CURTO__/g, PROMO.fimCurto)
-    .replace(/__PROMO_FIM_LONGO__/g, PROMO.fimLongo);
+    .replace(/__PROMO_FIM_LONGO__/g, PROMO.fimLongo)
+    .replace(RE_ESTATICO, (_m, attr, f) => `${attr}="/${f}?v=${VERSAO[f]}"`);
 }

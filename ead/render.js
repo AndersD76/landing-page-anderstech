@@ -206,8 +206,17 @@ export function renderDetalhe(c, modulos = [], promo = false, estado = {}) {
 <div class="module-lessons${i === 0 ? ' show' : ''}">${m.descricao ? `<p class="mod-desc">${esc(m.descricao)}</p>` : ''}${aulas}</div></div>`;
   }).join('');
 
+  // Fachada de clique (13/12/2026): o iframe da HeyGen baixava de 0,6 a 1,2 MB
+  // (imagem, sprite, i18next, player) no load do celular, mesmo com loading=lazy,
+  // e a página sem ele pesa uns 150 KB. Agora o vídeo só carrega quando a pessoa
+  // pede. O .video-frame já reserva 16:9, então a troca não mexe no layout.
+  // addEventListener e não onclick: a CSP tem script-src-attr 'none'.
   const video = VIDEOS[c.slug]
-    ? `<section class="content-section"><h2>Conheça o curso em 40 segundos</h2><div class="video-frame"><iframe src="${VIDEOS[c.slug]}" title="Apresentação do curso ${esc(c.titulo)}" frameborder="0" allow="encrypted-media; fullscreen;" allowfullscreen loading="lazy"></iframe></div></section>`
+    ? `<section class="content-section"><h2>Conheça o curso em 40 segundos</h2><div class="video-frame">`
+      + `<button type="button" class="video-facade" data-video-src="${VIDEOS[c.slug]}" data-video-title="Apresentação do curso ${esc(c.titulo)}" aria-label="Assistir à apresentação do curso ${esc(c.titulo)}" style="position:absolute;inset:0;width:100%;height:100%;border:0;cursor:pointer;background:#0b1730;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:600 16px/1.3 inherit">`
+      + `<span aria-hidden="true" style="width:46px;height:46px;background:#FE0000;transform:rotate(45deg);display:flex;align-items:center;justify-content:center"><span style="transform:rotate(-45deg);margin-left:4px;width:0;height:0;border-left:14px solid #fff;border-top:9px solid transparent;border-bottom:9px solid transparent"></span></span>`
+      + `<span>Assistir à apresentação</span></button></div>`
+      + `<script>document.querySelectorAll('.video-facade').forEach(function(b){b.addEventListener('click',function(){var f=document.createElement('iframe');f.src=b.getAttribute('data-video-src');f.title=b.getAttribute('data-video-title');f.setAttribute('frameborder','0');f.setAttribute('allow','encrypted-media; fullscreen; autoplay');f.setAttribute('allowfullscreen','');b.replaceWith(f);});});</script></section>`
     : '';
 
   const aulasTxt = `${qtd(r.total_aulas, 'aula', 'aulas')} em ${qtd(r.total_modulos, 'módulo', 'módulos')}, com exercícios dentro das aulas${r.modelos ? ` e ${qtd(r.modelos, 'modelo', 'modelos')} para baixar` : ''}`;
