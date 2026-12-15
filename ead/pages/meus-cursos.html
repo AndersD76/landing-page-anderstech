@@ -46,7 +46,28 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
 .free-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .btn-outline{padding:11px 20px;background:#fff;color:var(--navy);border:1px solid var(--navy);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap}
 .tag-ok{font-family:var(--ff-mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;background:#dcfce7;color:#166534;padding:2px 8px;margin-left:8px;vertical-align:middle}
-@media(max-width:640px){.course-item{grid-template-columns:1fr}.free-actions{justify-content:flex-start}}
+/* Primeiros passos (13/12/2026): checklist que sai do banco (GET /ead/api/onboarding). */
+.passos{background:var(--card);box-shadow:0 2px 12px rgba(0,0,0,.06);padding:22px 24px;margin-bottom:28px;border-top:3px solid var(--red)}
+.passos h2{font-size:18px;margin-bottom:4px}
+.passos .sub{color:var(--mute);font-size:14px;margin-bottom:14px}
+.passos ol{list-style:none;display:grid;gap:10px}
+.passos li{display:flex;align-items:center;gap:12px;font-size:15px;flex-wrap:wrap}
+.passos .marca{width:22px;height:22px;border:2px solid #d1d5db;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff}
+.passos li.feito .marca{background:var(--green);border-color:var(--green)}
+.passos li.feito .txt{color:var(--mute);text-decoration:line-through}
+.passos .acao{margin-left:auto;font-size:14px;font-weight:600;color:var(--red);text-decoration:none}
+.passos .nota{font-size:12px;color:var(--mute);width:100%;padding-left:34px;margin-top:-4px}
+.passos-barra{background:#e5e7eb;height:6px;margin:4px 0 16px}.passos-barra div{background:var(--green);height:100%}
+.exemplo{border:1px dashed #cbd5e1;padding:14px 16px;margin:14px auto 18px;max-width:460px;text-align:left;font-size:13px;color:var(--mute);background:#fafafa}
+.exemplo b{color:var(--text)}
+.exemplo .progress-track{max-width:none;margin:8px 0 4px}
+.btn-empty{display:inline-block;padding:12px 22px;background:var(--red);color:#fff!important;text-decoration:none;font-weight:600;font-size:14px}
+.senha-box{margin:0 0 28px;font-size:14px;color:var(--mute)}
+.senha-box summary{cursor:pointer;color:var(--navy);font-weight:600}
+.senha-box form{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.senha-box input{padding:10px 12px;border:1px solid #ddd;font-family:var(--ff-display);font-size:14px;min-width:220px}
+.senha-box button{padding:10px 16px;background:var(--navy);color:#fff;border:none;font-weight:600;cursor:pointer;font-family:var(--ff-display)}
+@media(max-width:640px){.course-item{grid-template-columns:1fr}.free-actions{justify-content:flex-start}.passos .acao{margin-left:34px}}
 </style>
 </head>
 <body>
@@ -66,6 +87,12 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
     <h1 id="greeting">Meus cursos</h1>
     <p>Continue de onde parou ou explore novos cursos.</p>
   </div>
+  <div class="passos" id="passos" style="display:none" aria-labelledby="passosTit"></div>
+  <details class="senha-box" id="senhaBox" style="display:none">
+    <summary>Criar uma senha (opcional)</summary>
+    <p style="margin-top:8px">Sem senha você entra pelo link de acesso que chega no e-mail. Com senha, entra direto.</p>
+    <form id="senhaForm"><input type="password" name="senha" minlength="8" required autocomplete="new-password" placeholder="Mínimo 8 caracteres" aria-label="Nova senha"><button type="submit">Salvar senha</button><span id="senhaMsg" role="status"></span></form>
+  </details>
   <div class="courses-list" id="coursesList">
     <div class="loading">Carregando...</div>
   </div>
@@ -74,6 +101,11 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
     <h2 style="font-size:20px;margin-bottom:6px">Aula grátis</h2>
     <p style="color:var(--mute);font-size:14px;margin-bottom:14px">A 1ª aula de cada curso abre com a sua conta. As outras liberam com a compra.</p>
     <div class="courses-list" id="gratisList" style="padding-bottom:0"></div>
+  </div>
+  <!-- Certificados: estado vazio explica como o certificado sai, com exemplo. -->
+  <div id="certBox" style="display:none;padding-bottom:40px">
+    <h2 style="font-size:20px;margin-bottom:6px">Certificados</h2>
+    <div id="certList"></div>
   </div>
   <!-- Garantia de 7 dias (ead/garantia.js): o reembolso é pedido aqui, sem passar pelo Daniel. -->
   <div id="pedidosBox" style="display:none;margin-top:40px">
@@ -94,6 +126,8 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
   function esc(v){ if(v==null) return ''; return String(v)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  var estado={cursos:null,gratis:null,ob:null};
+  function fmt(v){return 'R$ '+Number(v).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
   document.getElementById('logoutBtn').addEventListener('click',function(e){
     e.preventDefault();
     fetch(API+'/logout',{method:'POST'}).then(function(){window.location.href='/ead/login'});
@@ -105,8 +139,14 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
 
   fetch(API+'/my-courses').then(function(r){return r.json()}).then(function(courses){
     var list=document.getElementById('coursesList');
+    estado.cursos=courses;pintarPassos();pintarCertificados();
     if(!courses.length){
-      list.innerHTML='<div class="empty" style="padding:24px"><h2>Nenhum curso comprado ainda</h2><p>Comece pela aula grátis de qualquer curso, logo abaixo.</p></div>';
+      // Estado vazio com exemplo do que aparece aqui e um próximo passo claro.
+      list.innerHTML='<div class="empty" style="padding:24px"><h2>Nenhum curso comprado ainda</h2>'
+        +'<p>Quando você liberar um curso, ele aparece aqui com o seu progresso, assim:</p>'
+        +'<div class="exemplo" aria-hidden="true"><b>Exemplo · Nome do curso</b><div class="progress-track"><div class="fill" style="width:25%"></div></div>3 de 12 aulas &middot; 25% concluído</div>'
+        +'<p id="vazioCta">Comece pela aula grátis de qualquer curso, logo abaixo.</p></div>';
+      pintarVazioCta();
       return;
     }
     list.innerHTML=courses.map(function(c){
@@ -131,8 +171,77 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
     }).join('');
   }).catch(function(){document.getElementById('coursesList').innerHTML='<div class="loading">Erro ao carregar.</div>'});
 
-  function fmt(v){return 'R$ '+Number(v).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
+  // ── Primeiros passos: conta → 1ª aula → avaliação → certificado ──
+  // Marcado só pelo que está no banco; some quando os quatro estão feitos.
+  function pintarPassos(){
+    var ob=estado.ob,cs=estado.cursos,gr=estado.gratis;
+    if(!ob||!cs||!gr)return;
+    var box=document.getElementById('passos');
+    var naoFeita=gr.filter(function(c){return !c.aula1_concluida})[0]||gr[0];
+    var meu=cs[0];
+    var cursoAula=meu?meu.slug:(naoFeita&&naoFeita.slug);
+    var itens=[
+      {feito:true,txt:'Conta criada'},
+      {feito:ob.aula1,txt:'Concluir a 1ª aula',acao:cursoAula?['/ead/player/'+cursoAula,meu?'Continuar o curso':'Fazer a 1ª aula grátis']:null,
+        nota:'A 1ª aula de cada curso é grátis com a sua conta.'},
+      {feito:ob.quiz,txt:'Fazer uma avaliação',acao:meu?['/ead/player/'+meu.slug,'Ir ao curso']:(naoFeita?['/ead/checkout/'+naoFeita.slug,'Liberar o curso completo']:null),
+        nota:meu?'As avaliações ficam no fim dos módulos e do curso.':'As avaliações abrem com o curso completo.'},
+      {feito:ob.certificado,txt:'Emitir o certificado',acao:meu?['/ead/player/'+meu.slug+'?exam=1','Ver a prova final']:null,
+        nota:'Sai em PDF, com código de verificação, ao passar na prova final com 70% de acerto.'}
+    ];
+    var feitos=itens.filter(function(i){return i.feito}).length;
+    if(feitos===itens.length){box.style.display='none';return}
+    box.innerHTML='<h2 id="passosTit">Primeiros passos</h2><p class="sub">'+feitos+' de '+itens.length+' concluídos</p>'
+      +'<div class="passos-barra"><div style="width:'+Math.round(feitos/itens.length*100)+'%"></div></div><ol>'
+      +itens.map(function(i){
+        return '<li class="'+(i.feito?'feito':'')+'"><span class="marca">'+(i.feito?'&#10003;':'')+'</span><span class="txt">'+i.txt+'</span>'
+          +(!i.feito&&i.acao?'<a class="acao" href="'+esc(i.acao[0])+'">'+i.acao[1]+' &rarr;</a>':'')
+          +(!i.feito&&i.nota?'<span class="nota">'+i.nota+'</span>':'')+'</li>';
+      }).join('')+'</ol>';
+    box.style.display='block';
+  }
+  function pintarCertificados(){
+    var cs=estado.cursos;if(!cs||!estado.ob)return;
+    var com=cs.filter(function(c){return c.certificate_code});
+    var box=document.getElementById('certBox'),list=document.getElementById('certList');
+    if(com.length){
+      list.innerHTML=com.map(function(c){
+        return '<div class="course-item"><div><h2 style="font-size:16px">'+esc(c.titulo)+'</h2><div class="meta" style="margin-bottom:0">Código '+esc(c.certificate_code)+'</div></div>'
+          +'<div class="free-actions"><a class="btn-certificate" target="_blank" href="/ead/api/certificate/'+esc(c.certificate_code)+'">Baixar PDF</a>'
+          +'<a class="btn-outline" href="/ead/certificado/'+esc(c.certificate_code)+'">Página de verificação</a></div></div>';
+      }).join('')
+        +(estado.ob.proximo?'<div class="course-item"><div><h2 style="font-size:16px">Próximo passo: '+esc(estado.ob.proximo.titulo)+'</h2><div class="meta" style="margin-bottom:0">'+esc(estado.ob.proximo.carga_horaria||'')+' &middot; '+fmt(estado.ob.proximo.preco)+' &middot; 1ª aula grátis</div></div>'
+          +'<div class="free-actions"><a class="btn-continue" href="/ead/curso/'+esc(estado.ob.proximo.slug)+'/comecar" data-cta-produto="ead-meus-cursos-proximo-'+esc(estado.ob.proximo.slug)+'">Fazer a 1ª aula grátis</a></div></div>':'')
+        +'<p style="font-size:14px;color:var(--mute)"><a href="/contratar" data-cta-produto="ead-meus-cursos-consultoria" style="color:var(--navy);font-weight:600">Quer implantar na sua empresa com acompanhamento? Veja a consultoria e o preço na hora</a></p>';
+    }else{
+      list.innerHTML='<div class="empty" style="padding:24px;text-align:left"><p style="color:var(--text);font-weight:600;margin-bottom:6px">Nenhum certificado ainda.</p>'
+        +'<p>Ele sai aqui ao passar na prova final do curso, com nota mínima de 70%: PDF com o seu nome, a carga horária e um código que qualquer pessoa confere na página de verificação.</p>'
+        +'<div class="exemplo" aria-hidden="true" style="margin-left:0"><b>Exemplo · Certificado de conclusão</b><br>Nome do curso &middot; carga horária &middot; código AT-XXXXXXXX</div>'
+        +(cs.length?'<a class="btn-empty" href="/ead/player/'+esc(cs[0].slug)+'">Continuar '+esc(cs[0].titulo)+'</a>':'')+'</div>';
+    }
+    box.style.display='block';
+  }
+  // Estado vazio da lista de cursos: botão direto para a aula grátis que falta.
+  function pintarVazioCta(){
+    var v=document.getElementById('vazioCta'),gr=estado.gratis;
+    if(!v||!gr||!gr.length)return;
+    var alvo=gr.filter(function(c){return !c.aula1_concluida})[0];
+    if(alvo)v.innerHTML='<a class="btn-empty" href="/ead/player/'+esc(alvo.slug)+'">Fazer a 1ª aula grátis de '+esc(alvo.titulo)+'</a>';
+  }
+  fetch(API+'/onboarding').then(function(r){return r.ok?r.json():null}).then(function(ob){
+    if(!ob)return;estado.ob=ob;pintarPassos();pintarCertificados();
+    if(ob.senha_definida===false)document.getElementById('senhaBox').style.display='block';
+  }).catch(function(){});
+  document.getElementById('senhaForm').addEventListener('submit',function(e){
+    e.preventDefault();var f=e.target,msg=document.getElementById('senhaMsg');
+    fetch(API+'/minha-senha',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senha:f.senha.value})})
+      .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+      .then(function(x){msg.textContent=x.ok?'Senha salva.':(x.d.error||'Não foi possível salvar.');if(x.ok)f.senha.value=''})
+      .catch(function(){msg.textContent='Erro de conexão.'});
+  });
+
   fetch(API+'/aulas-gratis').then(function(r){return r.json()}).then(function(cs){
+    estado.gratis=cs||[];pintarPassos();pintarVazioCta();
     if(!cs||!cs.length)return;
     document.getElementById('gratisBox').style.display='block';
     document.getElementById('gratisList').innerHTML=cs.map(function(c){
