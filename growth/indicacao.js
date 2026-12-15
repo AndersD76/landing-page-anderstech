@@ -10,7 +10,7 @@
 
 import { Router } from 'express';
 import crypto from 'node:crypto';
-import { EMPRESA } from '../config/empresa.js';
+import { EMPRESA, waLink } from '../config/empresa.js';
 import { codigoParceiroValido } from './atribuicao.js';
 
 const SITE = 'https://anderstech.net';
@@ -70,6 +70,8 @@ export function rotasIndicacao(sql) {
         painel: `${EMPRESA.dominio.replace(/\/$/, '')}/parceiro/${p.token}`,
         ...(await numerosIndicacao(sql, p, aluno.id)),
         recompensa: null,
+        // WhatsApp do bloco de consultoria de Meus cursos: número e origem do servidor.
+        whatsapp: waLink('Olá! Vim pela página Meus cursos (/ead/meus-cursos) e quero falar sobre consultoria para a minha empresa'),
       });
     } catch (err) {
       console.error('[indicação] aluno:', err.message);

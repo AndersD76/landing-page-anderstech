@@ -120,6 +120,7 @@ try {
   assert.equal(r.status, 200);
   assert.match(ind.link, /^https:\/\/anderstech\.net\/p\/ana-\d{3}\?para=\/ead\/cursos$/);
   assert.deepEqual([ind.cliques, ind.contatos, ind.compras, ind.recompensa], [0, 0, 0, null]);
+  assert.match(ind.whatsapp, /^https:\/\/wa\.me\/\d+\?text=Ol%C3%A1!%20Vim%20pela%20p%C3%A1gina%20Meus%20cursos/);
   assert.equal((await (await ana.get('/ead/api/indicacao')).json()).link, ind.link, 'mesmo link sempre');
   assert.equal((await cliente().get('/ead/api/indicacao')).status, 401);
   const [pa] = await sql`SELECT codigo, tipo, status FROM parceiros WHERE ead_user_id = ${anaId}`;

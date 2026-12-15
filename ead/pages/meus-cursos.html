@@ -87,7 +87,7 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
     <h2>Quer um consultor na sua empresa?</h2>
     <p id="consultoriaTexto"></p>
     <div class="acoes"><a id="consultoriaLink" href="/contratar" class="btn-continue" data-cta-produto="consultoria-pos-curso">Ver o preço da consultoria</a>
-      <a id="consultoriaWa" href="#" style="color:var(--navy);font-weight:600;font-size:14px">Prefiro conversar no WhatsApp</a></div>
+      <a id="consultoriaWa" href="#" style="display:none;color:var(--navy);font-weight:600;font-size:14px">Prefiro conversar no WhatsApp</a></div>
   </div>
   <!-- Aula grátis (ead/aula-gratis.js): a 1ª aula de cada curso abre com a conta de aluno. -->
   <div id="gratisBox" style="display:none;padding-bottom:40px">
@@ -160,9 +160,7 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
       var SERV={'iso-9001-2015-interpretacao':'iso-9001','auditor-interno-iso-9001':'auditoria-interna','gestao-processos-indicadores':'mapeamento-processos','5s-pratica-industrial':'5s'};
       document.getElementById('consultoriaTexto').textContent='Você concluiu '+feito.titulo+'. Se a empresa quiser aplicar com alguém do lado, o preço da consultoria sai na hora no site, pelo porte e pela cidade, com atendimento presencial a até 300 km de Passo Fundo.';
       document.getElementById('consultoriaLink').href='/contratar'+(SERV[feito.slug]?'?servico='+SERV[feito.slug]:'');
-      // Número e origem pelo telemetry-client (window.anders.waUrl): sem ele, o link some.
-      var wa=document.getElementById('consultoriaWa');
-      if(window.anders&&window.anders.waUrl)wa.href=window.anders.waUrl('Olá! Vim pela página Meus cursos (/ead/meus-cursos): concluí o curso '+feito.titulo+' e quero falar sobre consultoria');else wa.style.display='none';
+      // O link do WhatsApp (número e origem) vem do servidor em /ead/api/indicacao.
       document.getElementById('consultoriaBox').style.display='block';
     }
     list.innerHTML=courses.map(function(c){
@@ -263,6 +261,7 @@ body{font-family:var(--ff-display);background:var(--bg);color:var(--text);min-he
 
   // Link de indicação (growth/indicacao.js).
   fetch(API+'/indicacao').then(function(r){return r.ok?r.json():null}).then(function(d){
+    if(d&&d.whatsapp){var wa=document.getElementById('consultoriaWa');wa.href=d.whatsapp;wa.style.display='inline'}
     if(!d||!d.link)return;
     document.getElementById('indLink').value=d.link;
     document.getElementById('indWa').href='https://wa.me/?text='+encodeURIComponent('Fiz um curso online de gestão da qualidade na Anders Tech e recomendo. A 1ª aula é grátis: '+d.link);
