@@ -82,7 +82,7 @@
   --on-navy-soft: #b9c8e4;
   --on-navy-mute: #7589ad;
   --line-navy:    rgba(255,255,255,.14);
-  --maxw: 820px;
+  --art-maxw: 820px;
   --gut: clamp(22px, 5vw, 80px);
   --ff-display: "Space Grotesk", system-ui, sans-serif;
   --ff-body:    "Inter", system-ui, -apple-system, sans-serif;
@@ -154,7 +154,7 @@ h1,h2,h3,h4 { font-family: var(--ff-display); font-weight: 600; line-height: 1.1
   background-size: 64px 64px;
   mask-image: radial-gradient(120% 100% at 30% 0%, #000 30%, transparent 78%);
 }
-.article-hero .wrap { position: relative; z-index: 2; max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gut); }
+.article-hero .wrap { position: relative; z-index: 2; max-width: var(--art-maxw); margin: 0 auto; padding: 0 var(--gut); }
 .article-meta {
   display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 28px;
 }
@@ -172,7 +172,7 @@ h1,h2,h3,h4 { font-family: var(--ff-display); font-weight: 600; line-height: 1.1
 
 /* ---- ARTICLE BODY ---- */
 .article-body {
-  max-width: var(--maxw); margin: 0 auto;
+  max-width: var(--art-maxw); margin: 0 auto;
   padding: clamp(48px, 6vw, 80px) var(--gut);
 }
 .article-body h2 {
