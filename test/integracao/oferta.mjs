@@ -102,7 +102,8 @@ try {
   assert.equal(r.status, 200);
   const anaId = (await r.json()).user.id;
   assert.equal((await ana.get('/ead/curso/curso-oferta/depoimento')).status, 403, 'sem certificado não há depoimento');
-  await sql`INSERT INTO ead_certificates (user_id, course_id, code) VALUES (${anaId}, ${curso.id}, 'CERTOFERTA1')`;
+  // Certificado de março: a legenda tem que mostrar o mês dele, não o da aprovação (hoje).
+  await sql`INSERT INTO ead_certificates (user_id, course_id, code, created_at) VALUES (${anaId}, ${curso.id}, 'CERTOFERTA1', '2026-03-15T12:00:00-03:00')`;
   r = await ana.get('/ead/curso/curso-oferta/depoimento');
   assert.equal(r.status, 200);
   assert.match(await r.text(), /name="consentimento" value="sim" required/);
@@ -132,7 +133,7 @@ try {
   assert.equal(r.status, 200);
   pg = await (await anon.get('/ead/curso/curso-oferta')).text();
   assert.match(pg, /<blockquote>O curso organizou a nossa auditoria interna &lt;b&gt;de verdade&lt;\/b&gt;\.<\/blockquote>/);
-  assert.match(pg, /<b>Ana S\.<\/b> · aluno certificado/);
+  assert.match(pg, /<b>Ana S\.<\/b> · aluno certificado em 03\/2026<\/figcaption>/, 'mês do certificado, não da aprovação');
   ok('depoimento aprovado no painel aparece na página do curso, escapado');
 
   // Reescrever volta a pendente; retirar apaga.

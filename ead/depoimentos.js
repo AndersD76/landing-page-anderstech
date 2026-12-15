@@ -95,15 +95,21 @@ export async function retirarDepoimento(sql, userId, courseId) {
 export async function provaDoCurso(sql, courseId) {
   const [alunos, deps] = await Promise.all([
     sql`SELECT COUNT(DISTINCT user_id)::int AS n FROM ead_enrollments WHERE course_id = ${courseId} AND revogada_em IS NULL`,
-    sql`SELECT texto, nome_exibicao, moderado_em FROM ead_depoimentos
-         WHERE course_id = ${courseId} AND status = 'aprovado'
-         ORDER BY moderado_em DESC NULLS LAST, id DESC LIMIT ${MAX_NA_PAGINA}`,
+    // O mês da legenda é o do certificado (1º emitido para o aluno no curso), não
+    // o da aprovação do texto: "certificado em 06/2027" para quem se certificou
+    // em 03/2027 seria informação falsa ao lado de prova social (QA, 15/12/2026).
+    sql`SELECT d.texto, d.nome_exibicao,
+              (SELECT MIN(c.created_at) FROM ead_certificates c
+                WHERE c.user_id = d.user_id AND c.course_id = d.course_id) AS certificado_em
+         FROM ead_depoimentos d
+         WHERE d.course_id = ${courseId} AND d.status = 'aprovado'
+         ORDER BY d.moderado_em DESC NULLS LAST, d.id DESC LIMIT ${MAX_NA_PAGINA}`,
   ]);
   return {
     alunos: alunos[0]?.n || 0,
     depoimentos: deps.map(d => ({
       texto: d.texto, nome: d.nome_exibicao,
-      mes: d.moderado_em ? new Date(d.moderado_em).toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }) : '',
+      mes: d.certificado_em ? new Date(d.certificado_em).toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' }) : '',
     })),
   };
 }
