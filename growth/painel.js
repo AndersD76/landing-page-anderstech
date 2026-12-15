@@ -14,6 +14,8 @@ import { placar, OFERTA, EXPERIMENTO, RESPOSTAS, ROTEIRO_RESPOSTA, LOTE_PADRAO_S
 import { MODELOS, SEQ_OUTBOUND, montarContas } from './mensageria.js';
 import { dados as dadosPbqph } from '../pbqph/dados.js';
 import { readFileSync } from 'node:fs';
+import { depoimentosParaModerar } from '../ead/depoimentos.js';
+import { TITULOS_HOME, tituloAbAtivo } from './titulo-ab.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -57,7 +59,7 @@ async function seguro(p, padrao) {
 export async function dadosPainel(sql, dias = 30) {
   await seguro(sincronizarTarefas(sql), null);
   const intervalo = `${dias} days`;
-  const [tarefas, visitas, porOrigem, leads, conv, filas, seo, mudancas, prospeccao] = await Promise.all([
+  const [tarefas, visitas, porOrigem, leads, conv, filas, seo, mudancas, prospeccao, titulos, depoimentos] = await Promise.all([
     seguro(sql`SELECT chave, tipo, titulo, passos, minutos, status, mudou_em FROM tarefas_dono`, []),
     seguro(sql`SELECT COUNT(DISTINCT COALESCE(session_id, anonymous_id)) FILTER (WHERE event = 'page_view')::int AS sessoes,
                       COUNT(DISTINCT COALESCE(session_id, anonymous_id)) FILTER (WHERE event = 'cta_whatsapp_click')::int AS whatsapp,
@@ -91,12 +93,22 @@ export async function dadosPainel(sql, dias = 30) {
                 ORDER BY 3 DESC LIMIT 12`, []),
     seguro(sql`SELECT ts, tipo, texto FROM seo_anotacoes ORDER BY ts DESC LIMIT 10`, []),
     seguro(placar(sql), null),
+    // Teste A/B do título da home (growth/titulo-ab.js): o título é sorteado a cada
+    // carregamento, então a base é o carregamento (page_view), não a sessão.
+    seguro(sql`SELECT props->>'titulo_var' AS var,
+                      COUNT(*) FILTER (WHERE event = 'page_view')::int AS vistas,
+                      COUNT(DISTINCT COALESCE(session_id, anonymous_id)) FILTER (WHERE event = 'cta_whatsapp_click')::int AS cliques
+                 FROM telemetry_events
+                WHERE props->>'titulo_var' IS NOT NULL AND ts > NOW() - ${intervalo}::interval
+                GROUP BY 1 ORDER BY 1`, []),
+    seguro(depoimentosParaModerar(sql), []),
   ]);
   const ordem = new Map(TAREFAS.map((t, i) => [t.chave, i]));
   return {
     dias,
     tarefas: tarefas.filter(t => ordem.has(t.chave)).sort((a, b) => ordem.get(a.chave) - ordem.get(b.chave)),
     visitas: visitas[0] || {}, porOrigem, leads: leads[0] || {}, conv, filas, seo, mudancas, prospeccao,
+    titulos, depoimentos,
   };
 }
 
@@ -143,6 +155,34 @@ function secaoProspeccao(p) {
 <details><summary>Quando a construtora responder</summary><div class="card"><ol>${ROTEIRO_RESPOSTA.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="tab"><table><tbody>${RESPOSTAS.map(([o, r]) => `<tr><td><b>${esc(o)}</b></td><td>${esc(r)}</td></tr>`).join('')}</tbody></table></div></div></details>`;
 }
 
+// Cliques no WhatsApp por variação do título da home. Mostra todas as variações,
+// mesmo as que ainda não têm dado, para o dono ver o que está no ar.
+export function secaoTitulos(linhas = [], ativo = tituloAbAtivo()) {
+  if (!ativo && !linhas.length) return '';
+  const porVar = new Map(linhas.map((l) => [l.var, l]));
+  const corpo = TITULOS_HOME.map((t) => {
+    const l = porVar.get(t.id) || { vistas: 0, cliques: 0 };
+    const taxa = l.vistas ? (100 * l.cliques / l.vistas).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' : '—';
+    return `<tr><td>${esc(t.id)}${t.id === 'v0' ? ' (atual)' : ''}</td><td>${esc(t.texto)}</td><td>${n(l.vistas)}</td><td>${n(l.cliques)}</td><td>${taxa}</td></tr>`;
+  }).join('');
+  return `<h2>Título da home: teste A/B</h2>
+<p class="sub">${ativo ? 'Ligado (TITULO_AB=true): cada carregamento da home sorteia um título.' : 'Desligado: a home mostra o título atual. Os números abaixo são do período em que esteve ligado.'} Clique no WhatsApp só é contado de quem aceitou a medição no aviso de cookies, igual para todas as variações.</p>
+<div class="tab"><table><thead><tr><th>Variação</th><th>Título</th><th>Home vista</th><th>Clicaram no WhatsApp</th><th>Taxa</th></tr></thead><tbody>${corpo}</tbody></table></div>`;
+}
+
+// Depoimentos de aluno: nada vai à página do curso sem passar por aqui.
+export function secaoDepoimentos(lista = []) {
+  const pend = lista.filter((d) => d.status === 'pendente');
+  const pub = lista.filter((d) => d.status === 'aprovado');
+  const cartao = (d, botoes) => `<div class="card"><b>${esc(d.nome_exibicao)}</b> <span>· ${esc(d.curso)}${d.criado_em ? ' · ' + new Date(d.criado_em).toLocaleDateString('pt-BR') : ''}</span>
+<p>${esc(d.texto)}</p>
+<form method="post" action="/admin/crescimento/depoimento"><input type="hidden" name="id" value="${esc(d.id)}">${botoes}</form></div>`;
+  return `<h2>Depoimentos de alunos (${pend.length} para aprovar)</h2>
+<p class="sub">Escritos por alunos certificados, com autorização de publicação. Só os aprovados aparecem na página do curso.</p>
+${pend.length ? pend.map((d) => cartao(d, '<button class="ok" name="acao" value="aprovar">Publicar</button> <button class="nao" name="acao" value="rejeitar">Não publicar</button>')).join('') : '<div class="vazio">Nenhum esperando.</div>'}
+${pub.length ? `<details><summary>Publicados (${pub.length})</summary>${pub.map((d) => cartao(d, '<button class="nao" name="acao" value="rejeitar">Tirar do ar</button>')).join('')}</details>` : ''}`;
+}
+
 export function htmlPainel(d) {
   const abertas = d.tarefas.filter(t => t.status === 'aberta');
   const fechadas = d.tarefas.filter(t => t.status !== 'aberta');
@@ -177,6 +217,10 @@ ${fila('Vendas de curso EAD pagas (30 dias)', f.ead, '/admin')}
 ${fila('Páginas em revisão (aprovar antes de publicar)', f.revisao, '/admin/organico')}
 ${fila('Fila de SEO (títulos, reforço, atualização)', f.seo, '/admin/organico')}
 </tbody></table></div>
+
+${secaoTitulos(d.titulos || [])}
+
+${secaoDepoimentos(d.depoimentos || [])}
 
 ${secaoProspeccao(d.prospeccao)}
 
