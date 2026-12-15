@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Preços: Curso Online, Consultoria por Hora e Recorrente — Anders Tech</title>
+<meta name="description" content="Os preços da Anders Tech lado a lado: cursos online de qualidade com pagamento único, consultoria ISO 9001 e PBQP-H a R$ 180 por hora e manutenção mensal do sistema da qualidade." />
+<meta name="author" content="Anders Tech" />
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://anderstech.net/precos" />
+<meta property="og:title" content="Preços — Anders Tech" />
+<meta property="og:description" content="Curso online, consultoria por hora e consultoria recorrente: o preço de cada um, sem letra miúda." />
+<meta property="og:url" content="https://anderstech.net/precos" />
+<meta property="og:image" content="https://anderstech.net/assets/og-image.png" />
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="/assets/favicon.png" type="image/png" />
+<!-- 13/12/2026 (frente B): página de preços. Nada aqui é preço de tabela inventado:
+     o dos cursos vem do banco (ead/routes.js, rota /precos), o da consultoria de
+     consultoria/preco.js, trocado pelo inject.js (marcadores de preço).
+     Não há plano anual nem assinatura: não inventar. O selo "mais escolhido" só
+     entra com dado de vendas; hoje não há, por isso "Recomendado para indústria do RS". -->
+<style>
+.pr-hero{background:#0b1730;color:#fff;padding:clamp(40px,7vw,72px) 16px clamp(32px,5vw,52px)}
+.pr-hero .wrap,.pr-main,.pr-faq{max-width:1100px;margin:0 auto}
+.pr-hero .tag{font-family:var(--ff-mono,monospace);font-size:.74rem;font-weight:700;color:#FE0000;text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px}
+.pr-hero h1{font-family:var(--ff-display,system-ui);font-size:clamp(1.7rem,4.4vw,2.5rem);line-height:1.15;letter-spacing:-.02em;margin-bottom:12px;color:#fff}
+.pr-hero p{color:#b9c8e4;font-size:1.05rem;max-width:700px;line-height:1.6}
+.pr-main{padding:32px 16px 24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
+.pr-card{background:#fff;border:1px solid rgba(32,56,100,.14);padding:24px clamp(18px,2.4vw,26px);display:flex;flex-direction:column;position:relative}
+.pr-card.destaque{border:2px solid #203864;box-shadow:0 18px 40px -26px rgba(11,23,48,.55)}
+.pr-selo{position:absolute;top:-13px;left:18px;background:#203864;color:#fff;font-size:.74rem;font-weight:700;letter-spacing:.04em;padding:5px 10px;text-transform:uppercase}
+.pr-card h2{font-family:var(--ff-display,system-ui);font-size:1.25rem;color:#0b1730;margin:6px 0 6px}
+.pr-para{color:#46577a;font-size:.93rem;line-height:1.5;min-height:3em}
+.pr-preco{font-family:var(--ff-display,system-ui);font-size:2rem;font-weight:600;color:#0b1730;margin:16px 0 2px;line-height:1.1}
+.pr-preco small{font-size:.95rem;font-weight:400;color:#46577a}
+.pr-sub{font-size:.88rem;color:#46577a;margin-bottom:12px}
+.pr-lista{list-style:none;margin:8px 0 16px;padding:0;font-size:.93rem;color:#16233f}
+.pr-lista li{padding:7px 0 7px 22px;border-bottom:1px solid #eef1f6;position:relative;line-height:1.45}
+.pr-lista li::before{content:"";position:absolute;left:4px;top:13px;width:7px;height:7px;background:#FE0000;transform:rotate(45deg)}
+.pr-cursos{list-style:none;margin:10px 0 16px;padding:0}
+.pr-cursos li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid #eef1f6;font-size:.93rem}
+.pr-cursos a{color:#203864;font-weight:600}
+.pr-cursos .pr-valor{font-weight:700;color:#0b1730;white-space:nowrap}
+.pr-cursos small{grid-column:1/-1;color:#8190ac;font-size:.8rem}
+.pr-vazio{color:#46577a}
+.pr-acao{margin-top:auto}
+.pr-btn{display:block;text-align:center;padding:14px 16px;font-weight:700;text-decoration:none;font-size:.98rem}
+.pr-btn.azul{background:#203864;color:#fff}
+.pr-btn.verde{background:#1f9d55;color:#fff}
+.pr-btn.contorno{border:1px solid #203864;color:#203864;background:#fff}
+.pr-garantia{margin-top:10px;font-size:.84rem;line-height:1.5;color:#14532d;background:#ecfdf3;border-left:3px solid #16a34a;padding:8px 10px}
+.pr-nota{max-width:1100px;margin:0 auto;padding:0 16px 8px;color:#46577a;font-size:.92rem;line-height:1.6}
+.pr-faq{padding:24px 16px 56px}
+.pr-faq h2{color:#0b1730;margin-bottom:12px}
+.pr-faq details{border:1px solid #e1e6ef;background:#fff;padding:12px 16px;margin-bottom:8px}
+.pr-faq summary{font-weight:600;cursor:pointer}
+.pr-faq details p{margin:8px 0 0;line-height:1.6;color:#46577a}
+@media(max-width:900px){.pr-main{grid-template-columns:1fr}.pr-card.destaque{order:-1}}
+</style>
+</head>
+<body>
+<div id="shared-nav"></div>
+
+<section class="pr-hero">
+  <div class="wrap">
+    <div class="tag">Preços</div>
+    <h1>Quanto custa aprender ou implantar a qualidade com a Anders Tech</h1>
+    <p>Três formas de trabalhar com a gente, com o preço de cada uma. Curso online para quem quer estudar no próprio ritmo; consultoria por hora para implantar ISO 9001, PBQP-H ou outro serviço; consultoria mensal para manter o sistema depois da certificação.</p>
+  </div>
+</section>
+
+<main class="pr-main" id="main-content">
+  <article class="pr-card" id="curso-online">
+    <h2>Curso online</h2>
+    <p class="pr-para">Para quem quer aprender ISO 9001, auditoria interna, processos ou 5S no próprio ritmo.</p>
+    <p class="pr-sub">Pagamento único, sem assinatura. Acesso vitalício e certificado com código de verificação.</p>
+    <div id="precos-cursos"></div>
+    <ul class="pr-lista">
+      <li>1ª aula grátis antes de pagar, com conta de aluno</li>
+      <li>Pix, cartão ou boleto</li>
+    </ul>
+    <div class="pr-acao">
+      <a class="pr-btn contorno" href="/ead/cursos" data-cta-produto="precos-cursos">Ver os cursos</a>
+      <p class="pr-garantia" data-garantia>Garantia de 7 dias: peça o reembolso em "Meus cursos" e o valor volta pelo mesmo meio de pagamento.</p>
+    </div>
+  </article>
+
+  <article class="pr-card destaque" id="consultoria-hora">
+    <span class="pr-selo">Recomendado para indústria do RS</span>
+    <h2>Consultoria por hora</h2>
+    <p class="pr-para">Para implantar ISO 9001 ou PBQP-H, fazer a auditoria interna ou outro serviço de gestão do portfólio.</p>
+    <p class="pr-preco">__VALOR_HORA__ <small>por hora</small></p>
+    <p class="pr-sub">Acréscimos somados por porte, distância de Passo Fundo e projeto do produto. Inclui deslocamento, hospedagem e alimentação nas visitas.</p>
+    <ul class="pr-lista">
+      <li>Auditoria interna (16 h): a partir de <b>__PRECO_PARTIDA_auditoria-interna__</b></li>
+      <li>Implantação da ISO 9001 (120 h): a partir de <b>__PRECO_PARTIDA_iso-9001__</b></li>
+      <li>Implantação do PBQP-H (120 h): a partir de <b>__PRECO_PARTIDA_pbqp-h__</b></li>
+      <li>Pix à vista ou cartão e boleto em até 12x</li>
+      <li>Não inclui as taxas da certificadora</li>
+    </ul>
+    <div class="pr-acao">
+      <a class="pr-btn azul" href="/contratar" data-cta-produto="precos-contratar">Calcular o preço da minha empresa</a>
+      <p class="pr-garantia" data-garantia>7 dias para desistir depois do aceite, com devolução integral, se nenhuma atividade tiver sido feita a seu pedido (cláusula 9 do <a href="/contrato-consultoria">contrato</a>).</p>
+    </div>
+  </article>
+
+  <article class="pr-card" id="consultoria-recorrente">
+    <h2>Consultoria recorrente</h2>
+    <p class="pr-para">Para a empresa certificada que quer apoio contínuo: auditoria interna, análise crítica e preparação da manutenção.</p>
+    <p class="pr-preco">__PRECO_PARTIDA_manutencao-sgq__</p>
+    <p class="pr-sub">Manutenção do Sistema da Qualidade: 16 h por mês, contrato de 6 ou 12 meses, parcelas iguais sem juros.</p>
+    <ul class="pr-lista">
+      <li>Escopo diferente (mais horas, outra norma, mais unidades): proposta pelo WhatsApp</li>
+      <li>Cancelamento antes do prazo: aviso de 30 dias e multa de 20% sobre as parcelas restantes (cláusula 9)</li>
+    </ul>
+    <div class="pr-acao">
+      <a class="pr-btn verde" href="__WA_HREF__" target="_blank" rel="noopener" data-at-local="precos-recorrente">Pedir proposta no WhatsApp</a>
+      <p class="pr-garantia" data-garantia>Também dá para contratar a manutenção direto no <a href="/contratar?servico=manutencao-sgq#cardServico">/contratar</a>, com os mesmos 7 dias para desistir.</p>
+    </div>
+  </article>
+</main>
+
+<p class="pr-nota">Micro ou pequena empresa? A consultoria também pode ser contratada pela <a href="/unio">plataforma Unio do Sebrae</a>, com cupom de desconto conforme os critérios do Sebrae. Os preços desta página são para contratação direta.</p>
+
+<section class="pr-faq" aria-labelledby="pr-faq-tit">
+  <h2 id="pr-faq-tit">Dúvidas sobre preço</h2>
+  <details><summary>Tem plano anual ou assinatura?</summary><p>Não. O curso online é pago uma vez só. A consultoria é cobrada pelas horas do serviço. A única modalidade mensal é a Manutenção do Sistema da Qualidade, com contrato de 6 ou 12 meses.</p></details>
+  <details><summary>Por que a consultoria é "a partir de"?</summary><p>O valor de partida é o de empresa com até 20 funcionários, a até 50 km de Passo Fundo e sem projeto do produto. Porte, distância e projeto somam acréscimos. O preço exato para a sua empresa sai na hora em /contratar, antes de qualquer pagamento.</p></details>
+  <details><summary>O preço inclui a certificadora?</summary><p>Não. A auditoria de certificação é feita por um organismo certificador, empresa terceira escolhida e paga pela sua empresa. A consultoria prepara a empresa para essa auditoria.</p></details>
+  <details><summary>Emite nota fiscal?</summary><p>Na consultoria, sim: a nota fiscal de serviço sai depois da confirmação de cada pagamento (cláusula 4 do contrato). No curso online, peça a nota pelo WhatsApp informando o e-mail usado na compra.</p></details>
+  <details><summary>E se eu desistir?</summary><p>No curso, 7 dias de garantia com reembolso pedido em "Meus cursos". Na consultoria contratada pelo site, 7 dias depois do aceite para desistir com devolução integral, se nenhuma atividade tiver sido feita a seu pedido.</p></details>
+</section>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Tem plano anual ou assinatura?","acceptedAnswer":{"@type":"Answer","text":"Não. O curso online é pago uma vez só. A consultoria é cobrada pelas horas do serviço. A única modalidade mensal é a Manutenção do Sistema da Qualidade, com contrato de 6 ou 12 meses."}},
+{"@type":"Question","name":"Por que a consultoria é \"a partir de\"?","acceptedAnswer":{"@type":"Answer","text":"O valor de partida é o de empresa com até 20 funcionários, a até 50 km de Passo Fundo e sem projeto do produto. Porte, distância e projeto somam acréscimos. O preço exato para a sua empresa sai na hora em /contratar, antes de qualquer pagamento."}},
+{"@type":"Question","name":"O preço inclui a certificadora?","acceptedAnswer":{"@type":"Answer","text":"Não. A auditoria de certificação é feita por um organismo certificador, empresa terceira escolhida e paga pela sua empresa. A consultoria prepara a empresa para essa auditoria."}},
+{"@type":"Question","name":"Emite nota fiscal?","acceptedAnswer":{"@type":"Answer","text":"Na consultoria, sim: a nota fiscal de serviço sai depois da confirmação de cada pagamento (cláusula 4 do contrato). No curso online, peça a nota pelo WhatsApp informando o e-mail usado na compra."}},
+{"@type":"Question","name":"E se eu desistir?","acceptedAnswer":{"@type":"Answer","text":"No curso, 7 dias de garantia com reembolso pedido em \"Meus cursos\". Na consultoria contratada pelo site, 7 dias depois do aceite para desistir com devolução integral, se nenhuma atividade tiver sido feita a seu pedido."}}]}
+</script>
+<div id="precos-jsonld"></div>
+
+<div id="shared-footer"></div>
+</body>
+</html>

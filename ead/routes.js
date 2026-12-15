@@ -34,7 +34,8 @@ const router = Router();
 // Launch promotion — data parametrizada em promo.js (env EAD_PROMO_FIM)
 // ═══════════════════════════════════════════════════════════════════
 import { PROMO, promoAtiva } from '../promo.js';
-import { renderGrade, renderDetalhe, injetar, schemaCursos, renderAulaGratis, cssDaAula, headDoCurso, TEXTO_GARANTIA } from './render.js';
+import { renderGrade, renderDetalhe, injetar, schemaCursos, renderAulaGratis, cssDaAula, headDoCurso, TEXTO_GARANTIA, precosCursosHtml, ofertasCursos } from './render.js';
+import { servicosJsonLd } from '../consultoria/preco.js';
 // Preço "de" só quando foi praticado (ead/catalogo.js); depoimentos e alunos da página do curso.
 import { comPrecoReal, precoAnterior } from './catalogo.js';
 import { provaDoCurso, depoimentosRouter } from './depoimentos.js';
@@ -1544,6 +1545,35 @@ router.get('/ead/certificado/:code', async (req, res) => {
     html = injectShared(html, req.path);
     res.type('html').send(html);
   } catch { res.redirect('/ead/cursos'); }
+});
+
+// /precos (pages/precos.html): curso online, consultoria por hora e consultoria
+// recorrente lado a lado. O preço dos cursos vem do banco (o da consultoria, de
+// consultoria/preco.js, pelo inject.js); sem banco, a coluna aponta para /ead/cursos.
+router.get('/precos', async (req, res) => {
+  try {
+    let html = readFileSync(join(dirname(__dirname), 'pages', 'precos.html'), 'utf8');
+    const cursos = sql
+      ? await sql`SELECT slug, titulo, preco, carga_horaria FROM ead_courses WHERE ativo = true ORDER BY ordem`
+        .catch((err) => { console.error('[precos] cursos:', err.message); return []; })
+      : [];
+    const promo = promoAtiva();
+    const { '@context': _ctx, ...consultoria } = servicosJsonLd();
+    const catalogo = {
+      '@context': 'https://schema.org', '@type': 'OfferCatalog', name: 'Preços da Anders Tech', url: `${APP_URL}/precos`,
+      itemListElement: [
+        { '@type': 'OfferCatalog', name: 'Cursos online', itemListElement: ofertasCursos(cursos, promo, APP_URL) },
+        consultoria,
+      ],
+    };
+    html = html.replace('<div id="precos-cursos"></div>', precosCursosHtml(cursos, promo))
+      .replace('<div id="precos-jsonld"></div>', `<script type="application/ld+json">${JSON.stringify(catalogo).replace(/</g, '\\u003c')}</script>`);
+    res.set('Cache-Control', 'public, max-age=300');
+    res.type('html').send(injectShared(html, '/precos'));
+  } catch (err) {
+    console.error('[precos] página:', err.message);
+    res.redirect('/contratar');
+  }
 });
 
 // Depoimento do aluno certificado (/ead/curso/<slug>/depoimento): formulário com

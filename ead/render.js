@@ -463,3 +463,28 @@ export function schemaCursos(cursos, siteUrl = 'https://anderstech.net') {
     })),
   };
 }
+
+// ── /precos: coluna dos cursos (13/12/2026) ──────────────────────────────────
+// Preço de cada curso vem do banco, como na grade de /ead/cursos. Sem preço "de":
+// só o valor cobrado hoje (ou "Grátis" enquanto a promoção estiver ativa).
+export function precosCursosHtml(cursos = [], promo = false) {
+  if (!cursos.length) {
+    return '<p class="pr-vazio">Os preços dos cursos estão em <a href="/ead/cursos">Cursos online</a>.</p>';
+  }
+  const linhas = cursos.map((c) => `<li><a href="/ead/curso/${esc(c.slug)}" data-cta-produto="precos-curso-${esc(c.slug)}">${esc(c.titulo)}</a>`
+    + `<span class="pr-valor">${promo ? 'Grátis' : moeda(c.preco)}</span>`
+    + `${c.carga_horaria ? `<small>${esc(c.carga_horaria)}</small>` : ''}</li>`).join('');
+  return `<ul class="pr-cursos">${linhas}</ul>`;
+}
+
+/** Ofertas dos cursos para o OfferCatalog do /precos (preço real do banco). */
+export function ofertasCursos(cursos = [], promo = false, siteUrl = 'https://anderstech.net') {
+  return cursos.map((c) => ({
+    '@type': 'Offer',
+    url: `${siteUrl}/ead/curso/${c.slug}`,
+    price: promo ? '0.00' : Number(c.preco).toFixed(2),
+    priceCurrency: 'BRL',
+    availability: 'https://schema.org/InStock',
+    itemOffered: { '@type': 'Course', name: c.titulo, provider: { '@type': 'Organization', name: 'Anders Tech', url: siteUrl } },
+  }));
+}

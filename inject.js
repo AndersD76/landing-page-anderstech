@@ -27,7 +27,7 @@ const NAV_HTML = '<header class="nav solid" style="position:sticky;top:0;z-index
   + '<a href="/" class="brand" aria-label="Anders Tech">'
   + '<img src="/assets/logo-horizontal-transparent-1x.png" srcset="/assets/logo-horizontal-transparent-1x.png 1x, /assets/logo-horizontal-transparent-2x.png 2x" alt="Anders Tech" width="192" height="90" decoding="async" style="height:80px;width:auto;object-fit:contain"></a>'
   + '<nav class="nav-links" aria-label="Principal">'
-  + '<a href="/#para-quem">Para quem é</a><a href="/#como-funciona">Como funciona</a><a href="/#servicos">Serviços</a><a href="/#faq">Dúvidas</a><a href="/#sobre">Sobre</a><a href="/blog">Conteúdo</a><a href="/#contato">Contato</a></nav>'
+  + '<a href="/#para-quem">Para quem é</a><a href="/#como-funciona">Como funciona</a><a href="/#servicos">Serviços</a><a href="/#faq">Dúvidas</a><a href="/precos">Preços</a><a href="/blog">Conteúdo</a><a href="/#contato">Contato</a></nav>'
   // 13/12/2026: o botão vermelho do menu levava ao formulário ("Agendar Conversa")
   // e competia com o WhatsApp, que é a conversão do site (CLAUDE.md, §1). O href
   // com a origem da página entra em injectShared (__WA_HREF__).
@@ -47,7 +47,8 @@ const NAV_HTML = '<header class="nav solid" style="position:sticky;top:0;z-index
   + '<a href="/servicos"><i>09</i> Serviços</a>'
   + '<a href="/unio"><i>10</i> Unio (Sebrae)</a>'
   + '<a href="/ead/cursos"><i>11</i> Cursos EAD</a>'
-  + '<a href="/#contato"><i>12</i> Contato</a>'
+  + '<a href="/precos"><i>12</i> Preços</a>'
+  + '<a href="/#contato"><i>13</i> Contato</a>'
   + '<a href="__WA_HREF__" target="_blank" rel="noopener" data-at-local="menu-mobile" class="btn btn-red btn-lg"><span>Falar no WhatsApp</span></a></nav>'
   + '<script>!function(){var t=document.getElementById("navToggle"),m=document.getElementById("mobileMenu");if(t&&m){t.addEventListener("click",function(){var o=m.classList.toggle("open");t.setAttribute("aria-expanded",String(o));document.body.style.overflow=o?"hidden":""});m.querySelectorAll("a").forEach(function(a){a.addEventListener("click",function(){m.classList.remove("open");t.setAttribute("aria-expanded","false");document.body.style.overflow=""})})}}()</script>';
 const FOOTER_HTML = '<footer class="footer"><div class="wrap footer-big">'
@@ -57,7 +58,7 @@ const FOOTER_HTML = '<footer class="footer"><div class="wrap footer-big">'
   + '<div class="fb-cnpj">CNPJ '+EMPRESA.cnpj+'</div></div>'
   + '<div class="wrap footer-grid">'
   + '<div class="footer-col"><h3>Navegação</h3><ul>'
-  + '<li><a href="/#servicos">Serviços</a></li><li><a href="/#diferencial">Diferencial</a></li><li><a href="/#sobre">Sobre</a></li>'
+  + '<li><a href="/#servicos">Serviços</a></li><li><a href="/precos">Preços</a></li><li><a href="/#sobre">Sobre</a></li>'
   + '<li><a href="/blog">Conteúdo</a></li><li><a href="/#contato">Contato</a></li>'
   + '<li><a href="/ead/cursos">Cursos EAD</a></li><li><a href="/glossario">Glossário da Qualidade</a></li><li><a href="/iso-9001-2026">ISO 9001:2026: o que muda</a></li><li><a href="/transicao-iso-9001-2026">Diagnóstico de transição 2026</a></li><li><a href="/calculadora-roi-certificacao">Calculadora ROI</a></li><li><a href="/checklist-iso-9001">Checklist ISO 9001</a></li><li><a href="/quanto-custa-certificacao-iso">Quanto custa a ISO 9001</a></li></ul></div>'
   // As 161 paginas de PBQP-H penduravam num unico link, em pages/pbqp-h.html:
@@ -140,6 +141,7 @@ const BREADCRUMB_LABELS = {
   'glossario': 'Glossário da Qualidade',
   'quanto-custa-auditoria-interna': 'Quanto custa a auditoria interna?',
   'contratar': 'Contratar consultoria',
+  'precos': 'Preços',
   'contrato-consultoria': 'Contrato de consultoria',
   'seja-parceiro': 'Seja parceiro',
   'iso-9001-2026': 'ISO 9001:2026',
@@ -297,7 +299,7 @@ function metasTelemetria(urlPath, html) {
 // celular (sem pop-up que bloqueie a leitura). Páginas que já são isca, de
 // checkout, legais ou internas ficam de fora; páginas do motor orgânico põem as
 // próprias (meio e fim) e marcam data-isca no HTML.
-const SEM_ISCA = /^\/(contratar|transicao-iso-9001-2026|seja-parceiro|politica-de-privacidade|termos-de-uso|politica-editorial|iscas(\/.*)?|parceiro(\/.*)?|sair(\/.*)?|ead\/(checkout|player|meus-cursos|login|registro).*|embed\/.*)?$/;
+const SEM_ISCA = /^\/(contratar|precos|transicao-iso-9001-2026|seja-parceiro|politica-de-privacidade|termos-de-uso|politica-editorial|iscas(\/.*)?|parceiro(\/.*)?|sair(\/.*)?|ead\/(checkout|player|meus-cursos|login|registro).*|embed\/.*)?$/;
 function iscaDaPagina(urlPath, html) {
   if (!urlPath || urlPath === '/' || SEM_ISCA.test(urlPath) || /data-isca=/.test(html || '')) return { fim: '', barra: '' };
   const id = iscaDoCluster(classificarRota(urlPath).cluster);
