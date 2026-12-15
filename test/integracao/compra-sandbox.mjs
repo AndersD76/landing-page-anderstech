@@ -78,7 +78,7 @@ await new Promise(r => srvAsaas.listen(P_ASAAS, '127.0.0.1', r));
 await new Promise(r => srvResend.listen(P_RESEND, '127.0.0.1', r));
 
 const env = { ...process.env, PORT: String(PORTA), NODE_ENV: 'development', DATABASE_URL: 'postgres://u:p@127.0.0.1:1/nada',
-  ADMIN_KEY: K, REGUA_ATIVA: 'true', ASAAS_CONFERIR_APOS_S: '2', APP_URL: 'https://anderstech.net', MAPA_AUTOCOMPLETE: 'false', TELEMETRY_ENABLED: 'true',
+  ADMIN_KEY: K, REGUA_ATIVA: 'true', EMAIL_RECUPERACAO_PAGAMENTO: 'true', ASAAS_CONFERIR_APOS_S: '2', APP_URL: 'https://anderstech.net', MAPA_AUTOCOMPLETE: 'false', TELEMETRY_ENABLED: 'true',
   ASAAS_API_URL: `http://127.0.0.1:${P_ASAAS}`, ASAAS_API_KEY: CHAVE_SANDBOX, ASAAS_WEBHOOK_TOKEN: TOKEN_WH,
   CONTRATADA_CPF: '52998224725', RESEND_API_KEY: 're_teste_local', RESEND_BASE_URL: `http://127.0.0.1:${P_RESEND}` };
 delete env.CONSULTORIA_VENDA_ATIVA; delete env.AVISOS_DONO_EMAIL; delete env.OUTBOUND_ATIVO;

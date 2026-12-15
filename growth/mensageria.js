@@ -10,8 +10,8 @@
 // e a sequência não tem mais tarefa de ligação. Envia só com:
 //   OUTBOUND_ATIVO=true + OUTBOUND_REMETENTE  (domínio secundário verificado no Resend)
 //   OUTBOUND_AUTO_LOTE=N                      (opcional: N contas novas por dia útil, sem clique)
-//   REGUA_ATIVA=true                          (isca, checkout abandonado em 1 h/24 h/72 h, cartão recusado,
-//                                              cobrança e parcela vencidas, indicação)
+//   REGUA_ATIVA=true                          (isca, checkout abandonado em 1 h/24 h, cobrança vencida, indicação)
+//   EMAIL_RECUPERACAO_PAGAMENTO=true          (além da régua: checkout em 72 h, cartão recusado, parcela vencida)
 // Sequências novas de 15/12/2026 (onboarding, fim da aula grátis, reconquista): cada uma
 // com flag própria, desligada por padrão (SEQUENCIAS, no fim do arquivo).
 // Toda mensagem: 1 objetivo, 1 CTA, UTM, clique rastreado e descadastro em 1 clique
@@ -28,6 +28,11 @@ const SITE = 'https://anderstech.net';
 const flag = (n) => process.env[n] === 'true';
 export const outboundAtivo = () => flag('OUTBOUND_ATIVO') && !!process.env.OUTBOUND_REMETENTE;
 export const reguaAtiva = () => flag('REGUA_ATIVA');
+// E-mails de recuperação de pagamento criados em 13/12/2026 (checkout em 72 h, cartão
+// recusado, parcela vencida D0/D5). Em produção a REGUA_ATIVA já está ligada: sem esta
+// flag própria, o deploy passaria a mandar e-mail novo a cliente real sem o dono ter
+// aprovado o texto (regra da operação de 15/12/2026). Só "true" liga, e só com a régua.
+export const recuperacaoPagamentoAtiva = () => reguaAtiva() && flag('EMAIL_RECUPERACAO_PAGAMENTO');
 // E-mail de quem concluiu a aula grátis do EAD (tipo 'aluno', 08/12/2026). Ligado
 // por padrão: vai só para quem criou a conta de aluno e fez a aula, com descadastro
 // em 1 clique. Para desligar: EAD_EMAIL_AULA_GRATIS=false no Railway.
@@ -518,7 +523,8 @@ export async function aoLeadIsca(sql, { leadId, email, nome, url, optin = false 
 
 export async function aoCheckout(sql, { refTipo, refId, email, produto, fatura, voltar }) {
   if (!sql || !reguaAtiva() || !email) return;
-  for (const [chave, h] of [['checkout-1h', 1], ['checkout-24h', 24], ['checkout-72h', 72]]) {
+  const passos = [['checkout-1h', 1], ['checkout-24h', 24], ...(recuperacaoPagamentoAtiva() ? [['checkout-72h', 72]] : [])];
+  for (const [chave, h] of passos) {
     await agendar(sql, { tipo: 'regua', chave, refTipo, refId, email, params: { produto, fatura, voltar }, quando: Date.now() + h * HORA });
   }
 }
@@ -550,7 +556,7 @@ async function agendarUmaVez(sql, args) {
 
 /** Cartão recusado: 1 e-mail por pedido, 15 min depois (quem tentar outro cartão na hora e passar não recebe). */
 export async function aoCartaoRecusado(sql, { refTipo, refId, email, produto, fatura, voltar }) {
-  if (!sql || !reguaAtiva() || !email) return false;
+  if (!sql || !recuperacaoPagamentoAtiva() || !email) return false;
   return agendarUmaVez(sql, { tipo: 'regua', chave: 'cartao-recusado', refTipo, refId, email, params: { produto, fatura, voltar }, quando: Date.now() + 15 * 60_000 });
 }
 
@@ -558,7 +564,7 @@ export const REF_PARCELA = 'consultoria_parcela';
 
 /** Parcela vencida da consultoria: aviso no dia (D0) e lembrete no D5, por parcela. */
 export async function aoParcelaVencida(sql, { paymentId, email, produto, numero, total, valor, vencimento, fatura }) {
-  if (!sql || !reguaAtiva() || !email || !paymentId) return 0;
+  if (!sql || !recuperacaoPagamentoAtiva() || !email || !paymentId) return 0;
   const params = { produto, numero, total, valor, vencimento, fatura };
   let n = 0;
   for (const [chave, dias] of [['parcela-vencida', 0], ['parcela-vencida-d5', 5]]) {

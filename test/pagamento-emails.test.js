@@ -51,3 +51,31 @@ test('valor mínimo que libera o curso: total à vista, 1ª parcela no cartão p
   assert.equal(valorMinimoEad({ valor: '297.00', parcelas: 1 }), 297);
   assert.equal(valorMinimoEad({ valor: '197.00', parcelas: 3 }), 65.65);   // 65,66 menos 1 centavo de folga do arredondamento
 });
+
+// Em produção a REGUA_ATIVA já está ligada: os e-mails novos de recuperação de
+// pagamento só podem sair com a flag própria (aprovação do dono, 15/12/2026).
+test('e-mails novos de recuperação de pagamento ficam desligados sem EMAIL_RECUPERACAO_PAGAMENTO', async () => {
+  const { aoCheckout, aoCartaoRecusado, aoParcelaVencida, recuperacaoPagamentoAtiva } = await import('../growth/mensageria.js');
+  const chaves = [];
+  const sql = (strings, ...vals) => {
+    const q = strings.join('?');
+    if (/INSERT INTO mensagens/.test(q)) chaves.push(vals.find(v => typeof v === 'string' && /^(checkout|cartao|parcela)-/.test(v)));
+    return Promise.resolve([]);
+  };
+  const antes = { r: process.env.REGUA_ATIVA, e: process.env.EMAIL_RECUPERACAO_PAGAMENTO };
+  try {
+    process.env.REGUA_ATIVA = 'true'; delete process.env.EMAIL_RECUPERACAO_PAGAMENTO;
+    assert.equal(recuperacaoPagamentoAtiva(), false);
+    await aoCheckout(sql, { refTipo: 'ead_order', refId: 1, email: 'a@exemplo.com', produto: 'Curso', fatura: 'x', voltar: '/' });
+    assert.equal(await aoCartaoRecusado(sql, { refTipo: 'ead_order', refId: 1, email: 'a@exemplo.com' }), false);
+    assert.equal(await aoParcelaVencida(sql, { paymentId: 'pay_1', email: 'a@exemplo.com' }), 0);
+    assert.ok(chaves.includes('checkout-1h') && chaves.includes('checkout-24h'), 'o mock não viu o agendamento: ' + chaves);
+    assert.ok(!chaves.includes('checkout-72h'), 'checkout-72h agendado sem a flag');
+    assert.ok(chaves.every(c => !/^(cartao|parcela)-/.test(c || '')), 'recusa/parcela agendada sem a flag');
+    process.env.EMAIL_RECUPERACAO_PAGAMENTO = 'true';
+    assert.equal(recuperacaoPagamentoAtiva(), true);
+  } finally {
+    if (antes.r === undefined) delete process.env.REGUA_ATIVA; else process.env.REGUA_ATIVA = antes.r;
+    if (antes.e === undefined) delete process.env.EMAIL_RECUPERACAO_PAGAMENTO; else process.env.EMAIL_RECUPERACAO_PAGAMENTO = antes.e;
+  }
+});
