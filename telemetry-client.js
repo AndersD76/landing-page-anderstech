@@ -384,7 +384,9 @@
   var ctasVistos = {};
   function observarCtas() {
     if (!window.IntersectionObserver) return;
-    var alvos = document.querySelectorAll('a[href*="wa.me"], [data-wa], [data-cta]');
+    // [data-cta-produto] desde 13/12/2026: "Comprar agora" e a oferta do curso
+    // sao o denominador do cta_produto_clicado (oferta vista no funil do EAD).
+    var alvos = document.querySelectorAll('a[href*="wa.me"], [data-wa], [data-cta], [data-cta-produto]');
     if (!alvos.length) return;
 
     var obs = new IntersectionObserver(function (entradas) {
@@ -392,7 +394,7 @@
         var e = entradas[i];
         if (!e.isIntersecting) continue;
         var el = e.target;
-        var local = el.getAttribute("data-cta") || el.getAttribute("data-wa") || el.className || "cta";
+        var local = el.getAttribute("data-cta-produto") || el.getAttribute("data-cta") || el.getAttribute("data-wa") || el.className || "cta";
         var chave = ROTA + "|" + local;
         if (ctasVistos[chave]) { obs.unobserve(el); continue; }
         ctasVistos[chave] = 1;
