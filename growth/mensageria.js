@@ -12,12 +12,14 @@
 //   OUTBOUND_AUTO_LOTE=N                      (opcional: N contas novas por dia útil, sem clique)
 //   REGUA_ATIVA=true                          (isca, checkout abandonado em 1 h/24 h/72 h, cartão recusado,
 //                                              cobrança e parcela vencidas, indicação)
+// Sequências novas de 15/12/2026 (onboarding, fim da aula grátis, reconquista): cada uma
+// com flag própria, desligada por padrão (SEQUENCIAS, no fim do arquivo).
 // Toda mensagem: 1 objetivo, 1 CTA, UTM, clique rastreado e descadastro em 1 clique
 // (link + cabeçalho List-Unsubscribe-Post, RFC 8058).
 
 import crypto from 'node:crypto';
 import { layout, esc } from '../emails.js';
-import { EMPRESA } from '../config/empresa.js';
+import { EMPRESA, waLink } from '../config/empresa.js';
 import { moeda, qtd, TEXTO_GARANTIA } from '../ead/render.js';
 import { precoAnterior } from '../ead/catalogo.js';
 import { OFERTA, precoAPartirDe } from '../comercial/index.js';
@@ -208,8 +210,106 @@ export const MODELOS = {
         + `<div class="meta">${p.preco_original ? `<s>${moeda(p.preco_original)}</s> ` : ''}<b>${moeda(p.preco)}</b> no Pix, cartão ou boleto.<br>${esc(TEXTO_GARANTIA)}</div>`
         + btn(link(t, '/ead/checkout/' + p.slug, 'aula-gratis', 'aula1-24h'), 'Continuar o curso completo')
         + `<p>Quer rever a aula antes? <a href="${link(t, '/ead/player/' + p.slug, 'aula-gratis', 'aula1-rever')}">Abrir a 1ª aula</a>.</p>`
-        + '<p style="font-size:13px">Você recebe este e-mail porque criou a conta de aluno em anderstech.net e concluiu a aula grátis. É o único sobre este curso.</p>';
+        // A promessa do rodapé acompanha a flag: com a sequência ligada são até 3 e-mails.
+        + `<p style="font-size:13px">Você recebe este e-mail porque criou a conta de aluno em anderstech.net e concluiu a aula grátis. ${p.seq ? 'São no máximo 3 sobre este curso.' : 'É o único sobre este curso.'}</p>`;
     },
+  },
+
+  // ══ Sequências de marketing da frente D (15/12/2026) ══════════════════════
+  // Bloco próprio no fim do objeto: a frente A acrescenta modelos transacionais
+  // acima. Cada sequência tem flag própria em SEQUENCIAS (fim do arquivo),
+  // DESLIGADA por padrão. Os números (aulas, progresso, preço) saem do banco na
+  // hora do envio; nada de resultado, depoimento ou prazo inventado.
+
+  // Fim da aula grátis: mais 2 e-mails depois do ead-aula1-24h (EAD_EMAIL_AULA_GRATIS_SEQ).
+  'ead-aula1-d3': {
+    assunto: (p) => `O que vem depois da 1ª aula de ${p.titulo}`,
+    html: (t, p) => `<p>Olá${p.nome ? ', ' + esc(p.nome) : ''}.</p>`
+      + `<p>Você fez a 1ª aula do curso <b>${esc(p.titulo)}</b>. Os módulos do curso completo:</p>`
+      + `<ul>${(p.modulos || []).slice(0, 8).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
+      + `<p>São ${qtd(p.total_aulas, 'aula', 'aulas')} no seu ritmo${p.modelos ? `, ${qtd(p.modelos, 'modelo', 'modelos')} para baixar` : ''}, avaliação final e certificado em PDF com código de verificação.</p>`
+      + btn(link(t, '/ead/curso/' + p.slug, 'aula-gratis', 'aula1-d3'), 'Ver o conteúdo completo')
+      + `<p>Dúvida antes de decidir? <a href="${waLink(`Olá! Vim pelo e-mail da aula grátis do curso ${p.titulo}`)}">Pergunte no WhatsApp</a>.</p>`
+      + '<p style="font-size:13px">Você recebe este e-mail porque criou a conta de aluno e concluiu a aula grátis. São no máximo 3 sobre este curso.</p>',
+  },
+  'ead-aula1-d7': {
+    assunto: (p) => `Último e-mail sobre ${p.titulo}`,
+    html: (t, p) => `<p>Olá${p.nome ? ', ' + esc(p.nome) : ''}.</p>`
+      + `<p>Este é o último e-mail sobre o curso <b>${esc(p.titulo)}</b>. Se quiser continuar de onde a 1ª aula parou:</p>`
+      + `<div class="meta"><b>${moeda(p.preco)}</b> no Pix, cartão ou boleto.<br>${esc(TEXTO_GARANTIA)}</div>`
+      + btn(link(t, '/ead/checkout/' + p.slug, 'aula-gratis', 'aula1-d7'), 'Continuar o curso completo')
+      + '<p style="font-size:13px">Depois deste, nenhum outro e-mail sobre este curso.</p>',
+  },
+
+  // Onboarding do aluno matriculado: 7 e-mails em 30 dias (EAD_EMAIL_ONBOARDING).
+  // Param a param vem de dadosOnboarding: progresso real e a próxima aula.
+  'onb-1': {
+    assunto: (p) => `Comece por aqui: ${p.titulo}`,
+    html: (t, p) => `<p>Olá${p.nome ? ', ' + esc(p.nome) : ''}.</p>`
+      + `<p>Seu acesso ao curso <b>${esc(p.titulo)}</b> está liberado. Como funciona: ${qtd(p.total_aulas, 'aula', 'aulas')} no seu ritmo; ao terminar cada uma, marque como concluída e o progresso fica salvo.${p.modelos ? ` Ao longo do curso há ${qtd(p.modelos, 'modelo', 'modelos')} para baixar e usar na empresa.` : ''} No fim, a avaliação final libera o certificado em PDF.</p>`
+      + btn(link(t, '/ead/player/' + p.slug, 'onboarding-ead', 'd1'), p.concluidas ? 'Continuar de onde parei' : 'Abrir a 1ª aula')
+      + `<p style="font-size:13px">${esc(TEXTO_GARANTIA)} O pedido é feito em <a href="${link(t, '/ead/meus-cursos', 'onboarding-ead', 'd1-garantia')}">Meus cursos</a>.</p>`,
+  },
+  'onb-2': {
+    assunto: (p) => p.modelos ? `Os modelos do curso ${p.titulo} são para usar` : `Como aproveitar melhor o curso ${p.titulo}`,
+    html: (t, p) => `<p>${p.modelos ? `O curso tem ${qtd(p.modelos, 'modelo', 'modelos')} para baixar, na aula em que cada um é explicado. Baixe e preencha com um caso da sua empresa enquanto assiste: é o jeito mais rápido de o conteúdo virar rotina.` : 'Ao fim de cada aula, anote um exemplo da sua empresa onde aquilo se aplica. É o jeito mais rápido de o conteúdo virar rotina.'}</p>`
+      + `<p>Você está em ${p.concluidas} de ${p.total_aulas} aulas.${p.proxima ? ` Próxima: <b>${esc(p.proxima)}</b>.` : ''}</p>`
+      + btn(link(t, '/ead/player/' + p.slug, 'onboarding-ead', 'd3'), 'Continuar o curso'),
+  },
+  'onb-3': {
+    assunto: (p) => `Seu progresso: ${p.concluidas} de ${p.total_aulas} aulas`,
+    html: (t, p) => `<p>Seu progresso no curso <b>${esc(p.titulo)}</b>: <b>${p.concluidas} de ${p.total_aulas} aulas</b> concluídas.</p>`
+      + (p.proxima ? `<p>Próxima aula: <b>${esc(p.proxima)}</b>.</p>` : '<p>Você concluiu todas as aulas. Falta a avaliação final.</p>')
+      + btn(link(t, '/ead/player/' + p.slug + (p.proxima ? '' : '?exam=1'), 'onboarding-ead', 'd6'), p.proxima ? 'Continuar de onde parei' : 'Fazer a avaliação final'),
+  },
+  'onb-4': {
+    assunto: (p) => p.faltam ? `Uma aula por dia: ${qtd(p.faltam, 'dia', 'dias')} até o fim de ${p.titulo}` : `Falta a avaliação final de ${p.titulo}`,
+    html: (t, p) => (p.faltam
+      ? `<p>Faltam ${qtd(p.faltam, 'aula', 'aulas')} no curso <b>${esc(p.titulo)}</b>. No ritmo de uma por dia, você termina em ${qtd(p.faltam, 'dia', 'dias')}.</p>`
+      : `<p>Você concluiu as aulas do curso <b>${esc(p.titulo)}</b>. Falta só a avaliação final para liberar o certificado.</p>`)
+      + btn(link(t, '/ead/player/' + p.slug + (p.faltam ? '' : '?exam=1'), 'onboarding-ead', 'd10'), p.faltam ? 'Fazer a aula de hoje' : 'Fazer a avaliação final'),
+  },
+  'onb-5': {
+    assunto: (p) => p.faltam ? `Faltam ${qtd(p.faltam, 'aula', 'aulas')} para a avaliação final` : 'Seu certificado está a uma avaliação',
+    html: (t, p) => `<p>No curso <b>${esc(p.titulo)}</b>, ${p.faltam ? `faltam ${qtd(p.faltam, 'aula', 'aulas')} para a avaliação final` : 'falta só a avaliação final'}. Aprovado na avaliação, o certificado sai na hora, em PDF, com código de verificação.</p>`
+      + btn(link(t, '/ead/player/' + p.slug + (p.faltam ? '' : '?exam=1'), 'onboarding-ead', 'd15'), 'Continuar'),
+  },
+  'onb-6': {
+    assunto: () => 'Como funcionam a avaliação final e o certificado',
+    html: (t, p) => `<p>Depois da última aula do curso <b>${esc(p.titulo)}</b>, a avaliação final abre no próprio player. Aprovado, você baixa o certificado de conclusão em PDF${p.carga_horaria ? `, com a carga horária de ${esc(p.carga_horaria)}` : ''} e um código que qualquer pessoa confere no site.</p>`
+      + `<p>Hoje você está em ${p.concluidas} de ${p.total_aulas} aulas.</p>`
+      + btn(link(t, '/ead/player/' + p.slug + (p.faltam ? '' : '?exam=1'), 'onboarding-ead', 'd22'), p.faltam ? 'Continuar o curso' : 'Fazer a avaliação final'),
+  },
+  'onb-7': {
+    assunto: (p) => `Um mês de curso: ${p.titulo}`,
+    html: (t, p) => `<p>Faz um mês que você começou o curso <b>${esc(p.titulo)}</b> e está em ${p.concluidas} de ${p.total_aulas} aulas. O acesso continua aberto, sem prazo.</p>`
+      + btn(link(t, '/ead/player/' + p.slug + (p.faltam ? '' : '?exam=1'), 'onboarding-ead', 'd30'), p.faltam ? 'Continuar de onde parei' : 'Fazer a avaliação final')
+      + `<p>Ficou alguma dúvida sobre o conteúdo? <a href="${waLink(`Olá! Vim pelo e-mail do curso ${p.titulo}`)}">Pergunte no WhatsApp</a>. Se a empresa quiser alguém do lado para aplicar, o <a href="${link(t, '/contratar', 'onboarding-ead', 'd30-consultoria')}">preço da consultoria</a> sai na hora no site.</p>`
+      + '<p style="font-size:13px">Este é o último e-mail desta série de boas-vindas.</p>',
+  },
+
+  // Reconquista: aluno sem nenhuma atividade há 60+ dias (EMAIL_RECONQUISTA). 3 e-mails.
+  'reconq-1': {
+    assunto: (p) => p.titulo ? `Seu curso ${p.titulo} continua aqui` : 'Seu próximo curso na Anders Tech',
+    html: (t, p) => `<p>Olá${p.nome ? ', ' + esc(p.nome) : ''}.</p>` + (p.titulo
+      ? `<p>Você parou o curso <b>${esc(p.titulo)}</b> em ${p.concluidas} de ${p.total_aulas} aulas. O acesso continua aberto${p.proxima ? `; a próxima aula é <b>${esc(p.proxima)}</b>` : ''}.</p>`
+        + btn(link(t, '/ead/player/' + p.slug + (p.proxima ? '' : '?exam=1'), 'reconquista', 'r1'), p.proxima ? 'Continuar de onde parei' : 'Fazer a avaliação final')
+      : `<p>Você concluiu ${p.concluidos > 1 ? 'seus cursos' : 'seu curso'} na Anders Tech. ${p.outro ? `Se quiser seguir, a 1ª aula do curso <b>${esc(p.outro.titulo)}</b> é grátis com a sua conta.` : ''}</p>`
+        + (p.outro ? btn(link(t, '/ead/curso/' + p.outro.slug + '/comecar', 'reconquista', 'r1'), 'Fazer a 1ª aula grátis') : btn(link(t, '/ead/cursos', 'reconquista', 'r1'), 'Ver os cursos'))),
+  },
+  'reconq-2': {
+    assunto: (p) => p.titulo ? `${qtd(p.faltam, 'aula', 'aulas')} para o certificado de ${p.titulo}` : 'Levar o que você aprendeu para a empresa',
+    html: (t, p) => (p.titulo
+      ? `<p>No curso <b>${esc(p.titulo)}</b>, ${p.faltam ? `faltam ${qtd(p.faltam, 'aula', 'aulas')} e a avaliação final` : 'falta só a avaliação final'} para o certificado em PDF.</p>`
+        + btn(link(t, '/ead/player/' + p.slug + (p.faltam ? '' : '?exam=1'), 'reconquista', 'r2'), 'Continuar')
+      : '<p>Se a empresa quiser aplicar com alguém do lado, o preço da consultoria sai na hora no site, pelo porte e pela cidade. Atendimento presencial a até 300 km de Passo Fundo.</p>'
+        + btn(link(t, '/contratar', 'reconquista', 'r2'), 'Ver o preço da consultoria')),
+  },
+  'reconq-3': {
+    assunto: () => 'Último e-mail desta série',
+    html: (t, p) => `<p>Este é o último e-mail desta série. ${p.titulo ? `O curso <b>${esc(p.titulo)}</b> continua no seu acesso, sem prazo.` : 'Seus certificados continuam disponíveis em Meus cursos.'}</p>`
+      + btn(link(t, '/ead/meus-cursos', 'reconquista', 'r3'), 'Abrir Meus cursos')
+      + `<p>Alguma dúvida ou sugestão de curso? <a href="${waLink('Olá! Vim pelo e-mail de reconquista dos Cursos Anders Tech')}">Fale pelo WhatsApp</a>.</p>`,
   },
 };
 
@@ -310,7 +410,8 @@ export async function dadosAulaGratis(sql, m, agora = Date.now()) {
       EXISTS (SELECT 1 FROM ead_orders o WHERE o.user_id = u.id AND o.course_id = c.id AND o.status = 'pendente'
                AND o.created_at > NOW() - INTERVAL '3 days') AS pagando,
       EXISTS (SELECT 1 FROM mensagens x WHERE x.ref_tipo = ${REF_AULA_GRATIS} AND x.ref_id = ${String(m.ref_id)}
-               AND x.status = 'enviada') AS ja_enviado
+               AND x.chave = ${m.chave} AND x.status = 'enviada') AS ja_enviado,
+      ARRAY(SELECT mo.titulo FROM ead_modules mo WHERE mo.course_id = c.id ORDER BY mo.ordem, mo.id) AS modulos
       FROM ead_users u, ead_courses c
      WHERE u.id = ${userId} AND c.id = ${courseId}`;
   const d = r[0];
@@ -321,6 +422,7 @@ export async function dadosAulaGratis(sql, m, agora = Date.now()) {
     nome: String(d.nome || '').trim().split(/\s+/)[0] || null, slug: d.slug, titulo: d.titulo,
     preco: d.preco, preco_original: precoAnterior(d), carga_horaria: d.carga_horaria,
     total_aulas: d.total_aulas, total_modulos: d.total_modulos, modelos: d.modelos,
+    modulos: d.modulos || [], seq: seqAtiva('aula-gratis-seq'),
   };
 }
 
@@ -336,6 +438,12 @@ export async function aoConcluirAulaGratis(sql, { userId, courseId, email, quand
     SELECT 'aluno', 'ead-aula1-24h', ${REF_AULA_GRATIS}, ${ref}, ${normEmail(email)}, '{}'::jsonb, ${token()}, ${new Date(quando).toISOString()}
      WHERE NOT EXISTS (SELECT 1 FROM mensagens WHERE ref_tipo = ${REF_AULA_GRATIS} AND ref_id = ${ref})
     RETURNING id`;
+  // 2º e 3º e-mails (EAD_EMAIL_AULA_GRATIS_SEQ): contados a partir da conclusão da aula.
+  if (r.length && seqAtiva('aula-gratis-seq')) {
+    for (const [chave, dias] of SEQUENCIAS['aula-gratis-seq'].passos) {
+      await agendar(sql, { tipo: 'aluno', chave, refTipo: REF_AULA_GRATIS, refId: ref, email, quando: quando - DIA + dias * DIA });
+    }
+  }
   return r.length > 0;
 }
 
@@ -349,7 +457,7 @@ export async function processarFila(sql, resend, { agora = Date.now() } = {}) {
   const tipos = [];
   if (outboundAtivo()) tipos.push('outbound');
   if (reguaAtiva()) tipos.push('regua');
-  if (emailAulaGratisAtivo()) tipos.push('aluno');
+  if (emailAulaGratisAtivo() || algumaSeqAluno()) tipos.push('aluno');
   if (!tipos.length) return { enviadas: 0, motivo: 'desligado' };
 
   const limite = parseInt(process.env.OUTBOUND_LIMITE_DIA, 10) || 40;
@@ -357,8 +465,13 @@ export async function processarFila(sql, resend, { agora = Date.now() } = {}) {
   let folgaOutbound = Math.max(0, limite - hoje[0].n);
   const dentroDaJanela = janelaComercial(agora) === agora;
 
+  // Sequência desligada congela: a mensagem fica 'agendada' e sai do SELECT, para não
+  // ocupar as 25 vagas da rodada. O e-mail de 24 h da aula grátis tem flag própria.
+  const congeladas = chavesCongeladas();
+  if (!emailAulaGratisAtivo()) congeladas.push('ead-aula1-24h');
   const fila = await sql`
     SELECT * FROM mensagens WHERE status = 'agendada' AND tipo = ANY(${tipos}) AND agendada_para <= ${new Date(agora).toISOString()}
+       AND NOT (chave = ANY(${congeladas}))
      ORDER BY agendada_para LIMIT 25`;
   let enviadas = 0;
   for (const m of fila) {
@@ -367,8 +480,9 @@ export async function processarFila(sql, resend, { agora = Date.now() } = {}) {
       const sup = m.email ? await sql`SELECT 1 FROM supressao WHERE email = ${m.email}` : [];
       if (!m.email || sup.length) { await sql`UPDATE mensagens SET status = 'suprimida' WHERE id = ${m.id}`; continue; }
       let params = m.params || {};
-      if (m.ref_tipo === REF_AULA_GRATIS) {
-        params = await dadosAulaGratis(sql, m, agora);
+      const dadosNaHora = { [REF_AULA_GRATIS]: dadosAulaGratis, ead_onboard: dadosOnboarding, ead_reconquista: dadosReconquista }[m.ref_tipo];
+      if (dadosNaHora) {
+        params = await dadosNaHora(sql, m, agora);
         if (!params) { await sql`UPDATE mensagens SET status = 'sem_sentido' WHERE id = ${m.id}`; continue; }
       } else if (!(await aindaFazSentido(sql, m))) { await sql`UPDATE mensagens SET status = 'sem_sentido' WHERE id = ${m.id}`; continue; }
       const r = renderizar(m.chave, m.token, params);
@@ -592,3 +706,158 @@ export function roteiroLigacao(p) {
 
 // Objeções da oferta única (comercial/index.js); /admin/operacao lê daqui.
 export { RESPOSTAS as OBJECOES } from '../comercial/index.js';
+
+// ══ Sequências novas com flag própria (frente D, 15/12/2026) ════════════════
+// Cada sequência nasce DESLIGADA e liga sozinha com a variável dela = 'true' no
+// Railway (.env.example). Desligar congela: o que já estava na fila continua
+// 'agendada' e não sai, nem perde a vez para o resto da fila (processarFila).
+// Prévia, contagem e envio de teste: /admin/crescimento (growth/painel-sequencias.js).
+export const SEQUENCIAS = {
+  'onboarding-ead': {
+    nome: 'Onboarding do aluno matriculado', flag: 'EAD_EMAIL_ONBOARDING', tipo: 'aluno', ref: 'ead_onboard',
+    gatilho: 'matrícula paga (pedido aprovado) nos últimos 2 dias',
+    passos: [['onb-1', 1], ['onb-2', 3], ['onb-3', 6], ['onb-4', 10], ['onb-5', 15], ['onb-6', 22], ['onb-7', 30]],
+  },
+  'aula-gratis-seq': {
+    nome: 'Fim da aula grátis (2º e 3º e-mails)', flag: 'EAD_EMAIL_AULA_GRATIS_SEQ', tipo: 'aluno', ref: REF_AULA_GRATIS,
+    gatilho: 'aula grátis concluída sem compra (depois do e-mail de 24 h)',
+    passos: [['ead-aula1-d3', 3], ['ead-aula1-d7', 7]],
+  },
+  reconquista: {
+    nome: 'Reconquista do aluno parado', flag: 'EMAIL_RECONQUISTA', tipo: 'aluno', ref: 'ead_reconquista',
+    gatilho: 'aluno matriculado sem nenhuma atividade há 60+ dias (um ciclo por ano)',
+    passos: [['reconq-1', 0], ['reconq-2', 7], ['reconq-3', 14]],
+  },
+};
+export const seqAtiva = (k) => !!SEQUENCIAS[k] && process.env[SEQUENCIAS[k].flag] === 'true';
+const SEQ_DA_CHAVE = Object.fromEntries(Object.entries(SEQUENCIAS).flatMap(([k, s]) => s.passos.map(([c]) => [c, k])));
+export const sequenciaDaChave = (chave) => SEQ_DA_CHAVE[chave] || null;
+// Chaves que não podem sair agora: as das sequências desligadas.
+export const chavesCongeladas = () => Object.entries(SEQUENCIAS).filter(([k]) => !seqAtiva(k)).flatMap(([, s]) => s.passos.map(([c]) => c));
+export const algumaSeqAluno = () => Object.entries(SEQUENCIAS).some(([k, s]) => s.tipo === 'aluno' && seqAtiva(k));
+
+const primeiro = (nome) => String(nome || '').trim().split(/\s+/)[0] || null;
+
+// Progresso do aluno num curso, lido na hora do envio.
+async function progressoCurso(sql, userId, courseId) {
+  const r = await sql`
+    SELECT u.nome, u.ativo, c.slug, c.titulo, c.carga_horaria, c.ativo AS curso_ativo,
+      (SELECT COUNT(*)::int FROM ead_lessons l JOIN ead_modules mo ON mo.id = l.module_id WHERE mo.course_id = c.id) AS total_aulas,
+      (SELECT COUNT(*)::int FROM ead_progress p JOIN ead_lessons l ON l.id = p.lesson_id JOIN ead_modules mo ON mo.id = l.module_id
+        WHERE mo.course_id = c.id AND p.user_id = u.id AND p.completed = true) AS concluidas,
+      (SELECT COUNT(*)::int FROM ead_lessons l JOIN ead_modules mo ON mo.id = l.module_id
+        WHERE mo.course_id = c.id AND l.entregavel_titulo IS NOT NULL) AS modelos,
+      (SELECT l.titulo FROM ead_lessons l JOIN ead_modules mo ON mo.id = l.module_id
+        WHERE mo.course_id = c.id AND NOT EXISTS (SELECT 1 FROM ead_progress p WHERE p.user_id = u.id AND p.lesson_id = l.id AND p.completed = true)
+        ORDER BY mo.ordem, mo.id, l.ordem, l.id LIMIT 1) AS proxima,
+      EXISTS (SELECT 1 FROM ead_enrollments e WHERE e.user_id = u.id AND e.course_id = c.id AND e.revogada_em IS NULL) AS matriculado,
+      EXISTS (SELECT 1 FROM ead_certificates ce WHERE ce.user_id = u.id AND ce.course_id = c.id) AS certificado
+      FROM ead_users u, ead_courses c WHERE u.id = ${userId} AND c.id = ${courseId}`;
+  const d = r[0];
+  if (!d) return null;
+  return { ...d, nome: primeiro(d.nome), faltam: Math.max((d.total_aulas || 0) - (d.concluidas || 0), 0) };
+}
+
+/** Params do onboarding na hora do envio. null = não envia (revogou, tem certificado, fila parada). */
+export async function dadosOnboarding(sql, m, agora = Date.now()) {
+  if (agora - new Date(m.agendada_para).getTime() > 3 * DIA) return null;
+  const [userId, courseId] = String(m.ref_id || '').split(':').map(n => parseInt(n, 10));
+  if (!Number.isInteger(userId) || !Number.isInteger(courseId)) return null;
+  const d = await progressoCurso(sql, userId, courseId);
+  // Com certificado a série perdeu o objeto: o aluno terminou.
+  if (!d || d.ativo === false || !d.curso_ativo || !d.matriculado || d.certificado) return null;
+  return d;
+}
+
+/**
+ * Agenda o onboarding de quem se matriculou com pedido aprovado nos últimos 2 dias.
+ * Roda pela rotina da fila (growth/routes.js), sem mexer no webhook de pagamento:
+ * ligar a flag não manda série atrasada para matrícula antiga.
+ */
+export async function agendarOnboarding(sql, { agora = Date.now() } = {}) {
+  if (!sql || !seqAtiva('onboarding-ead')) return 0;
+  const s = SEQUENCIAS['onboarding-ead'];
+  const novas = await sql`
+    SELECT e.user_id, e.course_id, e.created_at, u.email
+      FROM ead_enrollments e JOIN ead_orders o ON o.id = e.order_id JOIN ead_users u ON u.id = e.user_id
+     WHERE o.status = 'aprovado' AND e.revogada_em IS NULL AND u.ativo IS NOT FALSE
+       AND e.created_at > ${new Date(agora - 2 * DIA).toISOString()}
+       AND NOT EXISTS (SELECT 1 FROM mensagens x WHERE x.ref_tipo = ${s.ref} AND x.ref_id = e.user_id || ':' || e.course_id)
+     LIMIT 200`;
+  for (const n of novas) {
+    const base = new Date(n.created_at).getTime();
+    for (const [chave, dias] of s.passos) {
+      await agendar(sql, { tipo: s.tipo, chave, refTipo: s.ref, refId: `${n.user_id}:${n.course_id}`, email: n.email, quando: base + dias * DIA });
+    }
+  }
+  return novas.length;
+}
+
+/** Aluno parado: o curso em andamento mais recente, ou o próximo curso para quem concluiu tudo. */
+export async function dadosReconquista(sql, m, agora = Date.now()) {
+  if (agora - new Date(m.agendada_para).getTime() > 3 * DIA) return null;
+  const userId = parseInt(m.ref_id, 10);
+  if (!Number.isInteger(userId)) return null;
+  const [u] = await sql`
+    SELECT u.nome, u.ativo,
+      (SELECT MAX(p.completed_at) FROM ead_progress p WHERE p.user_id = u.id) AS ult_aula,
+      (SELECT MAX(e.created_at) FROM ead_enrollments e WHERE e.user_id = u.id) AS ult_matricula
+      FROM ead_users u WHERE u.id = ${userId}`;
+  if (!u || u.ativo === false) return null;
+  // Voltou a estudar ou comprou depois que a série começou: o objetivo foi atingido.
+  const inicio = new Date(m.created_at || 0).getTime();
+  if ([u.ult_aula, u.ult_matricula].some(t => t && new Date(t).getTime() > inicio)) return null;
+  const cursos = await sql`
+    SELECT e.course_id FROM ead_enrollments e JOIN ead_courses c ON c.id = e.course_id
+     WHERE e.user_id = ${userId} AND e.revogada_em IS NULL AND c.ativo = true ORDER BY e.created_at DESC`;
+  if (!cursos.length) return null;
+  let concluidos = 0;
+  for (const c of cursos) {
+    const d = await progressoCurso(sql, userId, c.course_id);
+    if (d && !d.certificado) return { ...d, concluidos };
+    concluidos++;
+  }
+  const [outro] = await sql`
+    SELECT c.slug, c.titulo FROM ead_courses c
+     WHERE c.ativo = true AND NOT EXISTS (SELECT 1 FROM ead_enrollments e WHERE e.user_id = ${userId} AND e.course_id = c.id)
+     ORDER BY c.ordem NULLS LAST, c.id LIMIT 1`;
+  return { nome: primeiro(u.nome), titulo: null, concluidos, outro: outro || null };
+}
+
+/** Alunos matriculados sem atividade (aula, matrícula ou certificado) há 60+ dias. Um ciclo por ano. */
+export async function agendarReconquista(sql, { agora = Date.now(), lote = 50 } = {}) {
+  if (!sql || !seqAtiva('reconquista')) return 0;
+  const s = SEQUENCIAS.reconquista;
+  const corte = new Date(agora - 60 * DIA).toISOString();
+  const alvo = await sql`
+    SELECT u.id, u.email FROM ead_users u
+     WHERE u.ativo IS NOT FALSE
+       AND EXISTS (SELECT 1 FROM ead_enrollments e WHERE e.user_id = u.id AND e.revogada_em IS NULL)
+       AND COALESCE(GREATEST(
+             (SELECT MAX(p.completed_at) FROM ead_progress p WHERE p.user_id = u.id),
+             (SELECT MAX(e.created_at) FROM ead_enrollments e WHERE e.user_id = u.id),
+             (SELECT MAX(ce.created_at) FROM ead_certificates ce WHERE ce.user_id = u.id)), u.created_at) < ${corte}
+       AND NOT EXISTS (SELECT 1 FROM supressao sp WHERE sp.email = lower(u.email))
+       AND NOT EXISTS (SELECT 1 FROM mensagens x WHERE x.ref_tipo = ${s.ref} AND x.ref_id = u.id::text
+                        AND x.created_at > ${new Date(agora - 365 * DIA).toISOString()})
+     ORDER BY u.id LIMIT ${lote}`;
+  for (const a of alvo) {
+    for (const [chave, dias] of s.passos) {
+      await agendar(sql, { tipo: s.tipo, chave, refTipo: s.ref, refId: a.id, email: a.email, quando: agora + dias * DIA });
+    }
+  }
+  return alvo.length;
+}
+
+/** Rotina única das sequências agendadas por varredura (chamada junto com a fila). */
+export async function agendarSequencias(sql, opts = {}) {
+  return { onboarding: await agendarOnboarding(sql, opts), reconquista: await agendarReconquista(sql, opts) };
+}
+
+// Params de exemplo para a prévia e o envio de teste: nenhum dado de pessoa real.
+export const AMOSTRA_ALUNO = {
+  nome: 'Ana', slug: 'iso-9001-2015-interpretacao', titulo: 'Interpretação da ISO 9001', carga_horaria: '16 horas',
+  total_aulas: 12, total_modulos: 4, concluidas: 3, faltam: 9, modelos: 5, proxima: 'Contexto da organização',
+  preco: 197, preco_original: null, modulos: ['Fundamentos', 'Contexto e liderança', 'Planejamento e apoio', 'Operação e melhoria'],
+  concluidos: 0, outro: { slug: '5s-pratica-industrial', titulo: '5S na prática industrial' }, seq: true,
+};

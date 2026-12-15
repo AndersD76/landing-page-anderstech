@@ -8,8 +8,8 @@
 <meta name="author" content="Anders Tech" />
 <!-- NOTA: noindex e fora do sitemap até o Anders validar as regras e a contrapartida
      do programa (TODO-VALIDAR em aquisicao/LANCAMENTO.md). A página só promete o que o
-     sistema faz: cadastro, aprovação manual, link, painel. A contrapartida não aparece
-     em número porque ainda não foi definida. -->
+     sistema faz: cadastro, link e painel na hora (ativação automática desde 15/12/2026:
+     o dono não executa aprovação manual). Não há contrapartida definida, e a página diz isso. -->
 <meta name="robots" content="noindex, follow" />
 <link rel="canonical" href="https://anderstech.net/seja-parceiro" />
 <meta property="og:title" content="Seja parceiro da Anders Tech" />
@@ -51,8 +51,7 @@
   <div class="sp-card">
     <h2>Como funciona</h2>
     <ol>
-      <li>Você se cadastra aqui. O Daniel analisa e entra em contato para aprovar o cadastro.</li>
-      <li>Aprovado, você recebe um link no formato <code>anderstech.net/p/seu-codigo</code> e um painel próprio.</li>
+      <li>Você se cadastra aqui e recebe na hora um link no formato <code>anderstech.net/p/seu-codigo</code> e um painel próprio. O endereço do painel também vai para o seu e-mail.</li>
       <li>Quem clica no seu link fica marcado como sua indicação por 90 dias naquele navegador.</li>
       <li>No painel você vê cliques, contatos e contratações pagas que vieram de você.</li>
     </ol>
@@ -61,11 +60,11 @@
   <div class="sp-card" id="regras">
     <h2>Regras do programa</h2>
     <ul>
-      <li>O link só passa a contar depois que o cadastro é aprovado.</li>
+      <li>O link conta desde o cadastro. Cadastro que descumprir estas regras pode ser desativado.</li>
       <li>A marcação da indicação é um cookie com o seu código, sem dado pessoal de quem clicou (veja a <a href="/politica-de-privacidade">Política de Privacidade</a>).</li>
       <li>Por privacidade, o painel mostra só data e situação de cada indicação, nunca o nome ou o contato da empresa indicada.</li>
       <li>Nada de mensagem em massa, lista comprada ou WhatsApp para quem não pediu em nome da Anders Tech, e nada de prometer preço, prazo ou resultado de certificação.</li>
-      <li>A contrapartida por indicação é combinada com o Daniel na aprovação do cadastro.</li>
+      <li>Hoje não há comissão nem pagamento por indicação: o programa registra e mostra as indicações no seu painel. Se isso mudar, a regra aparece aqui antes de valer.</li>
     </ul>
   </div>
 
@@ -102,7 +101,8 @@
 (function () {
   var f = document.getElementById('form'), msg = document.getElementById('msg');
   var wa = document.querySelector('[data-wa]');
-  if (wa) wa.href = (window.anders && window.anders.waUrl) ? window.anders.waUrl('Olá! Vim pela página Seja parceiro (/seja-parceiro)') : 'https://wa.me/5554999648368?text=' + encodeURIComponent('Olá! Vim pela página Seja parceiro (/seja-parceiro)');
+  // Número e origem pelo telemetry-client (config/empresa.js no servidor); sem ele, o link some.
+  if (wa) { if (window.anders && window.anders.waUrl) wa.href = window.anders.waUrl('Olá! Vim pela página Seja parceiro (/seja-parceiro)'); else wa.parentNode.style.display = 'none'; }
   f.addEventListener('submit', function (ev) {
     ev.preventDefault();
     msg.className = 'sp-msg'; msg.textContent = 'Enviando…';
@@ -116,7 +116,11 @@
       .then(function (x) {
         if (!x.ok) { msg.className = 'sp-msg erro'; msg.textContent = x.j.error || 'Não foi possível enviar.'; return; }
         msg.className = 'sp-msg ok';
-        msg.textContent = 'Cadastro recebido. O Daniel vai entrar em contato pelo e-mail ou WhatsApp que você informou.';
+        msg.textContent = '';
+        var p1 = document.createElement('p'); p1.textContent = 'Cadastro feito. Seu link de indicação: ' + x.j.link;
+        var p2 = document.createElement('p'); var a = document.createElement('a'); a.href = x.j.painel; a.textContent = 'Abrir meu painel'; p2.appendChild(a);
+        p2.appendChild(document.createTextNode(' (guarde este endereço: ele também foi para o seu e-mail).'));
+        msg.appendChild(p1); msg.appendChild(p2);
         if (window.anders) { window.anders.track('form_submit', { path: '/seja-parceiro', origem: 'Seja parceiro' }); window.anders.identify({ email: v('email'), telefone: v('telefone') }); }
         f.reset();
       })

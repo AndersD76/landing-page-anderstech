@@ -40,7 +40,8 @@ import { servicosJsonLd } from '../consultoria/preco.js';
 // Preço "de" só quando foi praticado (ead/catalogo.js); depoimentos e alunos da página do curso.
 import { comPrecoReal, precoAnterior } from './catalogo.js';
 import { provaDoCurso, depoimentosRouter } from './depoimentos.js';
-import { podeReembolsar } from './garantia.js';
+import { podeReembolsar, podeTrocar, opcoesDeTroca } from './garantia.js';
+import { waLink } from '../config/empresa.js';
 
 // ═══════════════════════════════════════════════════════════════════
 // Database initialization
@@ -1431,6 +1432,79 @@ router.post('/ead/api/order/:id/reembolso', requireEadAuth, async (req, res) => 
   } catch (err) {
     console.error('EAD reembolso error:', err.message);
     res.status(502).json({ error: 'Não foi possível pedir o reembolso agora. Tente de novo em alguns minutos.' });
+  }
+});
+
+// Oferta antes do reembolso (ead/garantia.js, 15/12/2026): trocar por outro curso de
+// mesmo preço ou tirar a dúvida no WhatsApp. O reembolso fica na mesma tela, a um clique.
+async function pedidoParaTroca(orderId, userId) {
+  const rows = await sql`
+    SELECT o.id, o.status, o.valor, o.paid_at, o.asaas_payment_id, o.trocado_em, o.course_id,
+           c.titulo, c.preco,
+           EXISTS (SELECT 1 FROM ead_certificates ce WHERE ce.user_id = o.user_id AND ce.course_id = o.course_id) AS certificado
+      FROM ead_orders o JOIN ead_courses c ON c.id = o.course_id
+     WHERE o.id = ${parseInt(orderId, 10) || 0} AND o.user_id = ${userId}`;
+  return rows[0] || null;
+}
+async function opcoesDoPedido(p, userId) {
+  const [cursos, meus] = await Promise.all([
+    sql`SELECT id, slug, titulo, carga_horaria, preco, ativo FROM ead_courses WHERE ativo = true ORDER BY ordem, id`,
+    sql`SELECT course_id FROM ead_enrollments WHERE user_id = ${userId} AND revogada_em IS NULL`,
+  ]);
+  return opcoesDeTroca({ id: p.course_id, preco: p.preco }, cursos, meus.map(m => m.course_id));
+}
+
+router.get('/ead/api/order/:id/troca', requireEadAuth, async (req, res) => {
+  if (!sql) return res.status(503).json({ error: 'Serviço temporariamente indisponível' });
+  try {
+    const userId = req.session.eadUser.id;
+    const p = await pedidoParaTroca(req.params.id, userId);
+    if (!p) return res.status(404).json({ error: 'Pedido não encontrado' });
+    const pode = podeTrocar(p, { certificado: p.certificado });
+    res.json({
+      curso: p.titulo,
+      opcoes: pode.ok ? await opcoesDoPedido(p, userId) : [],
+      garantia_ate: pode.ok ? pode.limite.toISOString() : null,
+      whatsapp: waLink(`Olá! Vim pela página Meus cursos (/ead/meus-cursos) e tenho uma dúvida sobre o curso ${p.titulo} antes de pedir o reembolso`),
+    });
+  } catch (err) {
+    console.error('EAD troca opções error:', err.message);
+    res.status(500).json({ error: 'Erro ao buscar as opções' });
+  }
+});
+
+router.post('/ead/api/order/:id/troca', requireEadAuth, async (req, res) => {
+  if (!sql) return res.status(503).json({ error: 'Serviço temporariamente indisponível' });
+  try {
+    const userId = req.session.eadUser.id;
+    const p = await pedidoParaTroca(req.params.id, userId);
+    if (!p) return res.status(404).json({ error: 'Pedido não encontrado' });
+    const pode = podeTrocar(p, { certificado: p.certificado });
+    if (!pode.ok) return res.status(400).json({ error: pode.motivo });
+    const destino = (await opcoesDoPedido(p, userId)).find(c => c.slug === String((req.body || {}).curso || ''));
+    if (!destino) return res.status(400).json({ error: 'Escolha um curso de mesmo preço que você ainda não tem.' });
+    const [novo] = await sql`SELECT id FROM ead_courses WHERE slug = ${destino.slug}`;
+    // Uma instrução só: pedido, matrícula antiga e matrícula nova mudam juntos ou nada muda.
+    // O WHERE trocado_em IS NULL impede a segunda troca em cliques simultâneos.
+    const r = await sql`
+      WITH o AS (
+        UPDATE ead_orders SET course_id = ${novo.id}, trocado_de_course_id = course_id, trocado_em = NOW()
+         WHERE id = ${p.id} AND user_id = ${userId} AND status = 'aprovado' AND trocado_em IS NULL AND course_id = ${p.course_id}
+        RETURNING id, user_id
+      ), antiga AS (
+        UPDATE ead_enrollments SET revogada_em = NOW(), revogada_motivo = 'troca de curso na garantia'
+         WHERE user_id = ${userId} AND course_id = ${p.course_id} AND revogada_em IS NULL AND EXISTS (SELECT 1 FROM o)
+        RETURNING id
+      )
+      INSERT INTO ead_enrollments (user_id, course_id, order_id)
+      SELECT user_id, ${novo.id}, id FROM o
+      ON CONFLICT (user_id, course_id) DO UPDATE SET revogada_em = NULL, revogada_motivo = NULL, order_id = EXCLUDED.order_id
+      RETURNING id`;
+    if (!r.length) return res.status(409).json({ error: 'Este pedido já foi trocado.' });
+    res.json({ ok: true, curso: destino, mensagem: `Pronto: seu acesso agora é ao curso ${destino.titulo}. A garantia de 7 dias continua valendo até ${pode.limite.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}.` });
+  } catch (err) {
+    console.error('EAD troca error:', err.message);
+    res.status(500).json({ error: 'Não foi possível trocar agora. Tente de novo em alguns minutos.' });
   }
 });
 

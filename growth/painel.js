@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 import { depoimentosParaModerar } from '../ead/depoimentos.js';
 import { TITULOS_HOME, tituloAbAtivo } from './titulo-ab.js';
 import { dadosFunil, htmlFunil, CSS_FUNIL } from './funil.js';
+import { dadosSequencias, secaoSequencias } from './painel-sequencias.js';
 
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -112,6 +113,7 @@ export async function dadosPainel(sql, dias = 30) {
     tarefas: tarefas.filter(t => ordem.has(t.chave)).sort((a, b) => ordem.get(a.chave) - ordem.get(b.chave)),
     visitas: visitas[0] || {}, porOrigem, leads: leads[0] || {}, conv, filas, seo, mudancas, prospeccao,
     titulos, depoimentos, funil,
+    sequencias: await seguro(dadosSequencias(sql, { dnsEmail: () => import('../organico/jobs.js').then(m => m.conferirDnsEmail()) }), null),
   };
 }
 
@@ -227,6 +229,8 @@ ${secaoTitulos(d.titulos || [])}
 ${secaoDepoimentos(d.depoimentos || [])}
 
 ${secaoProspeccao(d.prospeccao)}
+
+${secaoSequencias(d.sequencias)}
 
 <h2>SEO: buscas na posição 4–20 (28 dias)</h2>
 ${d.seo.length ? `<div class="tab"><table><thead><tr><th>Busca</th><th>Página</th><th>Impressões</th><th>Cliques</th><th>Posição</th></tr></thead><tbody>${d.seo.map(s => `<tr><td>${esc(s.consulta)}</td><td>${esc(String(s.pagina).replace(/^https?:\/\/[^/]+/, ''))}</td><td>${n(s.impressoes)}</td><td>${n(s.cliques)}</td><td>${s.posicao}</td></tr>`).join('')}</tbody></table></div>` : '<div class="vazio">Sem dados do Search Console ainda.</div>'}
