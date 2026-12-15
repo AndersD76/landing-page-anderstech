@@ -4,6 +4,7 @@
 // Textos falam em nome do Daniel: revisar antes de publicar.
 
 import { ALVOS_VERIFICADOS } from '../organico/alvos-dados.js';
+import { EMPRESA } from '../config/empresa.js';
 
 const SITE = 'https://anderstech.net';
 
@@ -70,7 +71,9 @@ const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().rep
 
 export const PARCEIROS_ALVO = ALVOS_VERIFICADOS.map(p => ({ ...p, chave: slug(`${p.nome}-${p.cidade}`) }));
 
-const ASSINATURA = '— Daniel Anders · Anders Tech · (54) 99964-8368\n(Para não receber mais mensagens minhas, é só responder "sair".)';
+// Telefone de config/empresa.js: o literal repetido aqui e em organico/jobs.js
+// ficaria para trás numa troca de número (achado #51).
+const ASSINATURA = `— Daniel Anders · Anders Tech · ${EMPRESA.whatsappFormatado}\n` + '(Para não receber mais mensagens minhas, é só responder "sair".)';
 const utmParceiro = (caminho, chave) => `${SITE}${caminho}?utm_source=parceria&utm_medium=email&utm_campaign=parceiros-alvo&utm_content=${chave.slice(0, 40)}`;
 
 // Primeira mensagem por tipo. Canal: e-mail ou formulário de contato da

@@ -1,3 +1,11 @@
+import { EMPRESA, waLink } from './config/empresa.js';
+
+// WhatsApp da empresa sempre com a origem na mensagem (regra 2 do CLAUDE.md): o
+// crítico de 13/12/2026 achou 6 links wa.me crus nos e-mails, sem ?text=, que
+// chegavam ao Daniel como conversa sem contexto.
+const waEmail = (origem) => esc(waLink(`Olá! Vim pelo e-mail ${origem}`));
+const waRodape = (origem) => `<a href="${waEmail(origem)}" style="color:${BRAND.navy};font-size:14px;font-weight:600;text-decoration:none">${esc(EMPRESA.whatsappFormatado)} →</a>`;
+
 const BRAND = { navy: '#203864', red: '#FE0000', paper: '#F4F6FA', white: '#FFFFFF' };
 
 export function esc(str) {
@@ -25,8 +33,8 @@ body{margin:0;padding:0;background:${BRAND.paper};font-family:'Helvetica Neue',A
 <div class="header"><h1>anders<span style="color:${BRAND.red}">tech</span></h1><small>Gestão com Tecnologia</small></div>
 ${content}
 <div class="footer">
-Anders Tech — CNPJ 42.073.416/0001-80<br>
-Passo Fundo · RS · (54) 99964-8368<br>
+Anders Tech — CNPJ ${EMPRESA.cnpj}<br>
+Passo Fundo · RS · ${EMPRESA.whatsappFormatado}<br>
 <a href="https://anderstech.net">anderstech.net</a> · <a href="https://andersdev.com.br">andersdev.com.br</a>
 </div></div></body></html>`;
 }
@@ -87,7 +95,7 @@ export function autoReplyContact({ nome, interesse }) {
 <h2>Olá${nome ? ', ' + esc(String(nome).split(' ')[0]) : ''}!</h2>
 <p>Recebemos sua mensagem e vamos responder em até <b>24 horas úteis</b>.</p>
 <p>Se precisar falar antes, o Daniel está disponível no WhatsApp:</p>
-<a href="https://wa.me/5554999648368" class="cta">Falar no WhatsApp</a>
+<a href="${waEmail('de confirmação do contato')}" class="cta">Falar no WhatsApp</a>
 <hr class="divider">
 ${tip}
 <p style="font-size:13px;color:#8190ac">Este é um email automático. Não é necessário responder.</p>
@@ -107,7 +115,7 @@ Senha temporária: <b>${esc(senhaTemporaria)}</b>
 <a href="https://anderstech.net/portal" class="cta">Acessar o Portal</a>
 <hr class="divider">
 <p>Se tiver qualquer dúvida, entre em contato pelo WhatsApp:</p>
-<a href="https://wa.me/5554999648368" style="color:${BRAND.navy};font-size:14px;font-weight:600;text-decoration:none">(54) 99964-8368 →</a>
+${waRodape('de acesso ao Portal do Cliente')}
 </div>`);
 }
 
@@ -123,8 +131,8 @@ export function checklistDelivery({ nome }) {
 ✓ Apoio e recursos · Operação · Avaliação · Melhoria<br>
 ✓ Espaço para notas e plano de ação por item
 </div>
-<p>O checklist é uma ferramenta de diagnóstico inicial. Para uma avaliação completa da sua operação — com dados reais e recomendações específicas — oferecemos um <b>diagnóstico gratuito de 30 minutos</b>.</p>
-<a href="https://wa.me/5554999648368?text=Oi%2C%20baixei%20o%20checklist%20ISO%209001%20e%20gostaria%20de%20agendar%20o%20diagn%C3%B3stico%20gratuito." class="cta">Agendar diagnóstico gratuito</a>
+<p>O checklist é uma ferramenta de diagnóstico inicial. Se quiser conversar sobre o resultado, o Daniel responde pelo WhatsApp.</p>
+<a href="${waEmail('do Checklist ISO 9001')}" class="cta">Conversar no WhatsApp</a>
 <hr class="divider">
 <p>Enquanto isso, confira nossos artigos:</p>
 <p>→ <a href="https://anderstech.net/blog/quanto-custa-certificacao-iso-9001">Quanto custa a certificação ISO 9001?</a></p>
@@ -139,7 +147,7 @@ export function checklistDelivery({ nome }) {
 export function diagnosticoTransicaoDelivery({ nome, url, pct, lacunas }) {
   const utm = 'utm_source=anderstech&utm_medium=email&utm_campaign=isca-transicao-2026';
   const link = `${url}${url.includes('?') ? '&' : '?'}${utm}`;
-  const wa = 'https://wa.me/5554999648368?text=' + encodeURIComponent('Olá! Vim pelo e-mail do Diagnóstico de transição ISO 9001:2026 e quero planejar a transição.');
+  const wa = waLink('Olá! Vim pelo e-mail do Diagnóstico de transição ISO 9001:2026 e quero planejar a transição.');
   return layout(`<div class="body">
 <h2>${nome ? esc(String(nome).split(' ')[0]) + ', aqui' : 'Aqui'} está o seu diagnóstico de transição</h2>
 <p>Resultado: <b>${esc(pct)}% pronto</b> para a ISO 9001:2026${Number(lacunas) ? `, com <b>${esc(lacunas)} ponto(s)</b> para ajustar` : ''}.</p>
@@ -163,7 +171,7 @@ export function eadBoasVindas({ nome }) {
 <a href="https://anderstech.net/ead/cursos" class="cta">Ver os treinamentos</a>
 <hr class="divider">
 <p>Dúvidas? Fale com a gente no WhatsApp:</p>
-<a href="https://wa.me/5554999648368" style="color:${BRAND.navy};font-size:14px;font-weight:600;text-decoration:none">(54) 99964-8368 →</a>
+${waRodape('de boas-vindas dos Cursos Anders Tech')}
 </div>`);
 }
 
@@ -237,6 +245,6 @@ ${resumoPedido(p)}
 <a href="${esc(linkContrato)}" class="cta">Baixar o contrato</a>
 <hr class="divider">
 <p>Dúvidas? Fale com a gente no WhatsApp:</p>
-<a href="https://wa.me/5554999648368" style="color:${BRAND.navy};font-size:14px;font-weight:600;text-decoration:none">(54) 99964-8368 →</a>
+${waRodape('de confirmação do pagamento da consultoria')}
 </div>`);
 }

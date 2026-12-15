@@ -52,7 +52,7 @@ export function fatosPbqph() {
 function mensagemAlvo(a, chave) {
   const link = (cam) => utm(SITE + cam, { origem: 'parceria', meio: 'email', campanha: 'alvos-link', conteudo: chave.slice(0, 40) });
   const ativoUrl = /PBQP/i.test(a.ativo) ? link('/dados/pbqp-h') : /gloss/i.test(a.ativo) ? link('/glossario') : link('/iso-9001-2026');
-  const assinatura = '\n\n— Daniel Anders · Anders Tech · (54) 99964-8368\n(Para não receber mais mensagens minhas, é só responder "sair".)';
+  const assinatura = `\n\n— Daniel Anders · Anders Tech · ${EMPRESA.whatsappFormatado}\n` + '(Para não receber mais mensagens minhas, é só responder "sair".)';
   if (a.tipo === 'diretorio') {
     return { assunto: 'Texto de cadastro', mensagem: `Anders Tech — consultoria em ISO 9001 e PBQP-H para indústrias e construtoras, com sede em Passo Fundo/RS e atendimento presencial a até 300 km. Preço da consultoria calculado na hora no site, diagnóstico gratuito de transição para a ISO 9001:2026 e panorama público do PBQP-H por cidade. Site: ${link('/')}` };
   }

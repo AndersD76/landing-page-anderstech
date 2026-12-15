@@ -64,3 +64,29 @@ test('todo arquivo que manda e-mail ao dono passa pelo avisoDonoAtivo', () => {
   assert.ok(arquivos.length >= 4, `achou ${arquivos.length}`);
   for (const f of arquivos) assert.match(readFileSync(f, 'utf8'), /avisoDonoAtivo\(\)/, f);
 });
+
+test('todo link para o WhatsApp da empresa nos e-mails leva a origem (?text=)', async () => {
+  // Crítico de 13/12/2026: 6 links wa.me crus em emails.js (regra 2 do CLAUDE.md).
+  const e = await import('../emails.js');
+  const { EMPRESA } = await import('../config/empresa.js');
+  const p = { id: 1, representante: 'Ana Lima', servico_nome: 'Auditoria Interna', razao_social: 'X Ltda', cnpj: '1', email: 'a@b.test', telefone: '54 99999-0000', funcionarios: 10 };
+  const htmls = [
+    e.autoReplyContact({ nome: 'Ana', interesse: 'ISO 9001' }),
+    e.portalWelcome({ nome: 'Ana Lima', email: 'a@b.test', senhaTemporaria: 'x' }),
+    e.checklistDelivery({ nome: 'Ana' }),
+    e.diagnosticoTransicaoDelivery({ nome: 'Ana', url: 'https://anderstech.net/transicao-iso-9001-2026?r=1', pct: 40, lacunas: 3 }),
+    e.eadBoasVindas({ nome: 'Ana Lima' }),
+    e.consultoriaPagoCliente(p, 'https://anderstech.net/x'),
+  ];
+  let total = 0;
+  for (const h of htmls) {
+    for (const [, url] of h.matchAll(/href="(https:\/\/wa\.me\/[^"]+)"/g)) {
+      if (!url.includes(EMPRESA.whatsapp)) continue;
+      total++;
+      assert.match(url, /\?text=Ol%C3%A1!%20Vim%20pel/, url);
+    }
+    assert.doesNotMatch(h, /diagnóstico gratuito de 30 minutos|Agendar diagnóstico gratuito/);
+  }
+  assert.ok(total >= 6, 'links conferidos: ' + total);
+  assert.doesNotMatch(readFileSync(new URL('../emails.js', import.meta.url), 'utf8'), /wa\.me\/5554999648368/);
+});
