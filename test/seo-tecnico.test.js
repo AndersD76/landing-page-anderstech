@@ -9,7 +9,7 @@
 // mesmas regras no rastreio de test/integracao/links-seo.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { injectShared } from '../inject.js';
@@ -117,4 +117,19 @@ test('robots.txt libera as páginas públicas e aponta o sitemap', () => {
   const bloqueadas = PAGINAS.filter(({ rota, html }) => !noindex(html)
     && regras.some(r => rota.startsWith(r.replace(/\*.*$/, '').replace(/\?.*$/, '')) && !r.includes('?'))).map(p => p.rota);
   assert.equal(bloqueadas.length, 0, 'páginas indexáveis bloqueadas no robots.txt: ' + bloqueadas.join(', '));
+});
+
+// As fotos da home passaram a WebP em 13/12/2026 (scripts/optimize-images.mjs):
+// trocar a extensão sem gerar o arquivo deixaria a imagem quebrada sem erro nenhum.
+test('toda imagem de /assets referenciada nas páginas existe e tem width/height', () => {
+  const erros = [];
+  for (const { rota, html } of PAGINAS) {
+    for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
+      const src = (/\ssrc="(\/assets\/[^"?]+)/.exec(m[0]) || [])[1];
+      if (!src) continue;
+      if (!existsSync(join(RAIZ, src))) erros.push(`${rota}: ${src} não existe`);
+      if (!/\swidth="\d+"/.test(m[0]) || !/\sheight="\d+"/.test(m[0])) erros.push(`${rota}: ${src} sem width/height (CLS)`);
+    }
+  }
+  assert.equal(erros.length, 0, erros.join('\n  '));
 });
