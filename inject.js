@@ -8,6 +8,7 @@ import { casesPublicados, depoimentosPublicados, readoutPublicado } from './conf
 import { classificarRota, iscaDoCluster } from './organico/taxonomia.js';
 import { blocoIsca, barraIscaCelular } from './organico/iscas.js';
 import { blocoCursos } from './ead/catalogo.js';
+import { blocoPrecoERelacionados } from './organico/relacionados.js';
 
 // ── Google Analytics 4 (gtag.js) ──
 const GTAG_HTML = '<script async src=`https://www.googletagmanager.com/gtag/js?id=${EMPRESA.ga4}`></script>'
@@ -433,8 +434,11 @@ export function injectShared(html, urlPath) {
   // Páginas de serviço e de cidade indicam os cursos do assunto (ead/catalogo.js):
   // até 08/12/2026 as páginas dos cursos não recebiam link de nenhuma delas.
   const cursos = blocoCursos(urlPath);
+  // Caminho até o preço: link de texto para /contratar e posts do mesmo assunto
+  // (organico/relacionados.js). Vem antes da isca para ficar colado no conteúdo.
+  const proximo = blocoPrecoERelacionados(urlPath, html);
   return base
-    .replace('<div id="shared-footer"></div>', cursos + isca.fim + '<div id="shared-footer"></div>' + isca.barra)
+    .replace('<div id="shared-footer"></div>', proximo + cursos + isca.fim + '<div id="shared-footer"></div>' + isca.barra)
     .replace('</head>', '<link rel="apple-touch-icon" href="/assets/favicon.png">'
       + metasTelemetria(urlPath, html) + breadcrumb
       // GA4 primeiro: define gtag() e o consent default antes de qualquer hit.
