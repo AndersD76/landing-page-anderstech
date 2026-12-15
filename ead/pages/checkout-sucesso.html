@@ -3,19 +3,108 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Pagamento aprovado — Anders Tech EAD</title>
+<title>Seu pagamento — Anders Tech EAD</title>
 <link rel="icon" href="/assets/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Space Grotesk',sans-serif;background:#f4f5f7;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 24px}.icon{width:80px;height:80px;background:#16a34a;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 24px}h1{font-size:28px;margin-bottom:12px;color:#0b1730}p{color:#6b7280;font-size:16px;margin-bottom:24px;max-width:400px}a{display:inline-block;padding:14px 32px;background:#c5383c;color:#fff;text-decoration:none;font-weight:700;font-size:16px}</style>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Space Grotesk',sans-serif;background:#f4f5f7;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 24px;color:#1a1a2e}
+.icon{width:80px;height:80px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 24px;background:#94a3b8}
+.icon.ok{background:#16a34a}.icon.espera{background:#f59e0b}.icon.falha{background:#dc2626}
+h1{font-size:28px;margin-bottom:12px;color:#0b1730}
+p{color:#4b5563;font-size:16px;margin:0 auto 20px;max-width:460px;line-height:1.55}
+.resumo{font-size:14px;color:#6b7280;margin-bottom:24px}
+.acoes{display:flex;flex-direction:column;gap:12px;align-items:center}
+a.btn{display:inline-block;padding:14px 32px;background:#c5383c;color:#fff;text-decoration:none;font-weight:700;font-size:16px;min-width:260px}
+a.btn.sec{background:#0b1730}
+a.txt{color:#0b1730;font-size:14px}
+.girando{animation:gira 1.2s linear infinite;transform-origin:center}
+@keyframes gira{to{transform:rotate(360deg)}}
+</style>
 </head>
 <body>
-<div class="icon"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></div>
-<h1>Pagamento aprovado!</h1>
-<p>Sua matrícula foi confirmada. Você já pode acessar o curso completo.</p>
-<a href="/ead/meus-cursos">Acessar meus cursos</a>
+<main id="tela" aria-live="polite">
+  <div class="icon espera" id="icone"><svg class="girando" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg></div>
+  <h1 id="titulo">Conferindo o seu pagamento…</h1>
+  <p id="texto">Isso leva alguns segundos. Não feche esta página.</p>
+  <div class="resumo" id="resumo"></div>
+  <div class="acoes" id="acoes"><a class="txt" href="/ead/meus-cursos">Ir para meus cursos</a></div>
+</main>
 <script>
-if(typeof gtag==="function")gtag("event","purchase",{event_category:"ead",event_label:"sucesso"});
-if(typeof plausible==="function")plausible("ead_purchase_success");
+// Volta da fatura do Asaas (cartão e boleto) e fim do Pix. Até 13/12/2026 esta página
+// dizia "Pagamento aprovado!" fixo, sem olhar o pedido: quem tinha o cartão recusado
+// ou um boleto em aberto lia "aprovado". Agora mostra o status real do pedido, que o
+// servidor confere na API do Asaas se o webhook ainda não chegou (ead/liberacao.js).
+(function(){
+  var pedido=parseInt(new URLSearchParams(location.search).get('pedido'),10);
+  var $=function(id){return document.getElementById(id)};
+  function fmt(v){return 'R$ '+Number(v).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
+  var ICONES={
+    ok:'<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>',
+    espera:'<svg class="girando" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.2-8.56"/></svg>',
+    boleto:'<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+    falha:'<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
+  };
+  function link(href,txt,cls){var a=document.createElement('a');a.href=href;a.textContent=txt;a.className=cls||'btn';return a}
+  function pinta(tipo,icone,titulo,texto,botoes){
+    $('icone').className='icon '+tipo;$('icone').innerHTML=ICONES[icone];
+    $('titulo').textContent=titulo;$('texto').textContent=texto;
+    var ac=$('acoes');ac.innerHTML='';botoes.forEach(function(b){ac.appendChild(b)});
+  }
+  // GA4: purchase uma vez só por pedido, com valor e transaction_id. O gtag só existe
+  // depois do "sim" no aviso de cookies; sem ele nada vai ao Google (CLAUDE.md, regra 7).
+  function registraCompra(d){
+    var chave='at_compra_ead-order-'+d.pedido;
+    try{if(localStorage.getItem(chave))return}catch(e){}
+    var foi=false;
+    if(typeof gtag==='function'){
+      gtag('event','purchase',{transaction_id:'ead-order-'+d.pedido,value:Number(d.valor),currency:'BRL',
+        items:[{item_id:d.slug,item_name:d.curso,price:Number(d.valor),quantity:1}]});
+      foi=true;
+    }
+    if(typeof plausible==='function'){plausible('ead_purchase_success');foi=true}
+    if(foi){try{localStorage.setItem(chave,'1')}catch(e){}}
+  }
+  if(!pedido){
+    pinta('ok','ok','Tudo certo','Seus cursos ficam em "Meus cursos". Se acabou de pagar, o acesso aparece lá assim que o pagamento for confirmado.',[link('/ead/meus-cursos','Acessar meus cursos')]);
+    return;
+  }
+  var n=0,timer=null;
+  function agenda(){n++;timer=setTimeout(consulta,n<40?3000:15000)} // 2 min a cada 3 s, depois a cada 15 s
+  function consulta(){
+    fetch('/ead/api/order/'+pedido+'/status',{credentials:'same-origin'})
+      .then(function(r){if(r.status===401||r.status===403){location.href='/ead/login?redirect='+encodeURIComponent(location.pathname+location.search);return null}return r.ok?r.json():null})
+      .then(function(d){
+        if(!d){if(n<160)agenda();return}
+        $('resumo').textContent=(d.curso?d.curso+' · ':'')+'Pedido nº '+d.pedido+' · '+fmt(d.valor)+(d.parcelas>1?' em '+d.parcelas+'x no cartão':'');
+        if(d.status==='aprovado'){
+          registraCompra(d);
+          pinta('ok','ok','Pagamento aprovado!','Seu acesso ao curso está liberado. O recibo foi enviado para o seu e-mail.',[link('/ead/player/'+d.slug,'Começar o curso'),link('/ead/meus-cursos','Ver meus cursos','txt')]);
+          return;
+        }
+        if(d.status==='pendente'&&d.recusado){
+          var b=[];if(d.invoice_url)b.push(link(d.invoice_url,'Tentar de novo com outro cartão'));
+          b.push(link('/ead/checkout/'+d.slug,'Pagar com Pix ou boleto',d.invoice_url?'btn sec':'btn'));
+          pinta('falha','falha','O cartão não foi aprovado','Nenhum valor foi cobrado. Dá para tentar de novo com outro cartão ou trocar para Pix ou boleto.',b);
+          if(n<160)agenda();return;
+        }
+        if(d.status==='pendente'&&d.metodo==='boleto'){
+          var bb=[];if(d.invoice_url)bb.push(link(d.invoice_url,'Ver o boleto'));bb.push(link('/ead/meus-cursos','Ir para meus cursos','txt'));
+          pinta('espera','boleto','Boleto gerado','O acesso ao curso é liberado quando o banco confirmar o pagamento, em até 3 dias úteis. Você recebe um e-mail na hora.',bb);
+          if(n<160)agenda();return;
+        }
+        if(d.status==='pendente'){
+          var bp=[];if(d.invoice_url&&n>=20)bp.push(link(d.invoice_url,'Voltar à página de pagamento','btn sec'));bp.push(link('/ead/meus-cursos','Ir para meus cursos','txt'));
+          pinta('espera','espera','Confirmando o pagamento…','O acesso é liberado assim que o Asaas confirmar. Não precisa fazer nada: esta página atualiza sozinha.',bp);
+          if(n<160)agenda();return;
+        }
+        pinta('falha','falha','Esta cobrança não está mais ativa','O pedido está '+d.status+'. Para comprar de novo, gere um pagamento novo.',[link('/ead/checkout/'+d.slug,'Voltar ao pagamento'),link('/ead/meus-cursos','Ir para meus cursos','txt')]);
+      })
+      .catch(function(){if(n<160)agenda()});
+  }
+  consulta();
+  window.addEventListener('pagehide',function(){if(timer)clearTimeout(timer)});
+})();
 </script>
 </body>
 </html>

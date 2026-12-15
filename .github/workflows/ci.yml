@@ -132,6 +132,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Fumaça E2E (desktop e celular; falha com erro no console)
         run: node scripts/fumaca-e2e.mjs
+      - name: Compra pela tela (curso e consultoria, Asaas simulado, sem webhook)
+        run: npm run test:e2e-compra
 
   lighthouse:
     runs-on: ubuntu-latest

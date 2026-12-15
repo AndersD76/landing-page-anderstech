@@ -7,10 +7,11 @@
 //   GET  /api/consultoria/catalogo           serviços, cidades atendidas, se a venda está ligada
 //   POST /api/consultoria/simular            preço + opções de pagamento
 //   POST /api/consultoria/pedido             aceite + cobrança no Asaas
-//   GET  /api/consultoria/pedido/:id         status (polling do Pix), exige token
+//   GET  /api/consultoria/pedido/:id         status (polling do Pix e volta da fatura), exige token;
+//                                            confere a cobrança no Asaas se o webhook não chegou
 //   GET  /contrato-consultoria               texto do contrato (o que o cliente aceita)
 //   GET  /contrato-consultoria/:id.pdf       contrato preenchido, só depois do pagamento
-// O webhook do Asaas é um só (ead/routes.js) e repassa para tratarWebhookConsultoria.
+// O webhook do Asaas é um só (ead/routes.js → ead/liberacao.js) e repassa para tratarWebhookConsultoria.
 
 import { Router } from 'express';
 import crypto from 'crypto';
@@ -28,7 +29,8 @@ import { consultoriaNovoPedido, consultoriaPagoAnders, consultoriaPagoCliente, c
 import { registrarConversao, estornarConversao } from '../growth/conversoes.js';
 import { origemDoLead, registrarLeadDeOrigem, marcarLeadGanho } from '../growth/leads.js';
 import { pagamentoConfere } from '../growth/pagamento.js';
-import { aoCheckout, aoCobrancaVencida, aoConsultoriaPaga, contaVirouPedido } from '../growth/mensageria.js';
+import { aoCheckout, aoCobrancaVencida, aoConsultoriaPaga, contaVirouPedido, aoCartaoRecusado, aoParcelaVencida } from '../growth/mensageria.js';
+import { registrarConferencia } from '../ead/asaas-eventos.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const APP_URL = process.env.APP_URL || 'https://anderstech.net';
@@ -183,6 +185,9 @@ router.post('/api/consultoria/pedido', limite(10), async (req, res) => {
         valorParcela: opcao.valorParcela,
         billingType: BILLING[opcao.metodo],
         referencia: `cons-pedido-${pedido.id}`,
+        // Cartão e boleto pagam na fatura do Asaas: depois de pagar, volta para o /contratar
+        // com o pedido, que mostra o status real (pages/contratar.html).
+        retorno: `${APP_URL}/contratar?pedido=${pedido.id}&t=${token}`,
         descricao: `Consultoria ${preco.nome} — pedido ${pedido.id}${opcao.parcelas > 1 ? ` (${opcao.parcelas} parcelas)` : ''}`,
       });
       if (opcao.metodo === 'pix') qr = await asaas.obterQrCodePix(cobranca.id);
@@ -194,6 +199,13 @@ router.post('/api/consultoria/pedido', limite(10), async (req, res) => {
           pix_qr_code = ${qr?.payload || null}, pix_qr_code_base64 = ${qr?.encodedImage || null}
         WHERE id = ${pedido.id}
       `;
+      // Parcelado: a 1ª parcela já entra na tabela; as outras entram pelo webhook.
+      if (cobranca.installment) {
+        await sql`
+          INSERT INTO consultoria_parcelas (pedido_id, asaas_payment_id, numero, vencimento, valor, invoice_url)
+          VALUES (${pedido.id}, ${String(cobranca.id)}, 1, ${cobranca.dueDate || null}, ${cobranca.value ?? null}, ${cobranca.invoiceUrl || null})
+          ON CONFLICT (asaas_payment_id) DO NOTHING`;
+      }
     } catch (err) {
       await sql`UPDATE consultoria_pedidos SET status = 'erro' WHERE id = ${pedido.id}`;
       throw err;
@@ -224,9 +236,21 @@ async function pedidoComToken(id, token) {
 
 router.get('/api/consultoria/pedido/:id', async (req, res) => {
   try {
-    const p = await pedidoComToken(req.params.id, req.query.t);
+    let p = await pedidoComToken(req.params.id, req.query.t);
     if (!p) return res.status(404).json({ error: 'Pedido não encontrado' });
-    res.json({ status: p.status, metodo: p.metodo, invoice_url: p.status === 'pendente' ? p.asaas_invoice_url : null });
+    // Conferência de reserva: pago no Asaas e o webhook não chegou (fila parada,
+    // URL errada) → libera pelo mesmo caminho do webhook. Falha aqui não derruba o status.
+    if (p.status === 'pendente' || p.status === 'vencido') {
+      const r = await conferirPedidoConsultoria(p.id).catch((e) => { console.error('[consultoria] conferência:', e.message); return null; });
+      if (r && r.resultado === 'liberado') p = await pedidoComToken(req.params.id, req.query.t);
+    }
+    const aberto = p.status === 'pendente' || p.status === 'vencido';
+    res.json({
+      status: p.status, metodo: p.metodo, invoice_url: aberto ? p.asaas_invoice_url : null,
+      // Para a tela de retorno e o purchase do GA4 (valor em reais, uma vez por pedido).
+      pedido: p.id, servico: p.servico_nome, valor: Number(p.total_pago), parcelas: p.parcelas,
+      recusado: aberto && !!p.recusado_em,
+    });
   } catch (err) {
     console.error('[consultoria] status:', err.message);
     res.status(500).json({ error: 'Erro ao consultar o pedido' });
@@ -338,10 +362,80 @@ async function enviaContrato(p) {
   await avisaAnders(`Consultoria paga: pedido nº ${p.id} — ${p.servico_nome}`, consultoriaPagoAnders(p), anexo);
 }
 
-// ── Webhook (chamado por ead/routes.js, que já autenticou o token do Asaas) ──
-// Devolve true quando o evento era de consultoria.
+// ── Webhook (chamado por ead/liberacao.js, depois do token do Asaas conferido) ──
+// Devolve null quando o evento não é de consultoria; senão { resultado, motivo }
+// para o livro de eventos (asaas_eventos). Lança em falha de rede ou de banco:
+// o webhook responde 5xx e o Asaas reenvia.
+//
+// Parcelas (13/12/2026, tabela consultoria_parcelas): cada parcela é uma cobrança
+// própria no Asaas, todas com a mesma referência. O pedido só muda pelo que
+// acontece com a cobrança que o APROVOU (asaas_payment_id). Antes, parcela 7
+// apagada ou estornada cancelava o contrato inteiro, e parcela vencida depois do
+// pedido aprovado não gerava aviso nem registro.
+const ST_PARCELA = { aprovado: 'pago', vencido: 'vencido', cancelado: 'cancelada', estornado: 'estornada', chargeback: 'chargeback' };
+
+async function gravarParcela(p, payment, status) {
+  if (!payment?.id || !(Number(p.parcelas) > 1)) return null;
+  const st = ST_PARCELA[status] || null;
+  const [pa] = await sql`
+    INSERT INTO consultoria_parcelas (pedido_id, asaas_payment_id, numero, vencimento, valor, invoice_url, status, pago_em)
+    VALUES (${p.id}, ${String(payment.id)}, ${payment.installmentNumber ?? null}, ${payment.dueDate || null}, ${payment.value ?? null},
+            ${payment.invoiceUrl || null}, ${st || 'pendente'}, ${st === 'pago' ? new Date().toISOString() : null})
+    ON CONFLICT (asaas_payment_id) DO UPDATE SET
+      status = COALESCE(${st}, consultoria_parcelas.status),
+      numero = COALESCE(consultoria_parcelas.numero, EXCLUDED.numero),
+      vencimento = COALESCE(EXCLUDED.vencimento, consultoria_parcelas.vencimento),
+      valor = COALESCE(EXCLUDED.valor, consultoria_parcelas.valor),
+      invoice_url = COALESCE(EXCLUDED.invoice_url, consultoria_parcelas.invoice_url),
+      pago_em = CASE WHEN ${st} = 'pago' THEN COALESCE(consultoria_parcelas.pago_em, NOW()) ELSE consultoria_parcelas.pago_em END,
+      atualizado_em = NOW()
+    RETURNING *`;
+  return pa;
+}
+
+/**
+ * Aprova o pedido de consultoria depois de conferir a cobrança na API.
+ * `obter` permite reaproveitar a cobrança que a conferência de reserva já buscou.
+ */
+export async function liberarPedidoConsultoria(p, payment, { obter = asaas.obterCobranca } = {}) {
+  if (p.status === 'aprovado') return { resultado: 'ja_aprovado' };
+  const conf = await pagamentoConfere(payment, {
+    referencia: `cons-pedido-${p.id}`,
+    installment: p.asaas_installment_id,
+    valorMinimo: Number(p.parcelas) > 1 ? p.valor_parcela : p.total_pago,
+  }, obter);
+  if (!conf.ok) {
+    console.error(`[consultoria] pagamento NÃO conferiu, pedido ${p.id}: ${conf.motivo}`);
+    await avisaAnders(`ATENÇÃO: pagamento do pedido nº ${p.id} não conferiu`, `<p>O webhook do Asaas avisou pagamento do pedido nº ${p.id}, mas a consulta à API não confirmou: ${conf.motivo}. Nada foi liberado. Confira no painel do Asaas.</p>`);
+    return { resultado: 'nao_conferiu', motivo: conf.motivo };
+  }
+  // A cobrança que aprovou vira a referência do pedido: só ela revoga depois.
+  const [atual] = await sql`
+    UPDATE consultoria_pedidos SET status = 'aprovado', pago_em = NOW(), recusado_em = NULL,
+           asaas_payment_id = ${String(conf.cobranca.id)},
+           comprovante_url = COALESCE(${conf.cobranca.transactionReceiptUrl || null}, comprovante_url)
+    WHERE id = ${p.id} AND status <> 'aprovado' RETURNING *
+  `;
+  if (!atual) return { resultado: 'ja_aprovado' }; // outra entrega do mesmo evento chegou antes
+  // Venda = pagamento conferido. Valor = total contratado (não só a 1ª parcela).
+  await registrarConversao(sql, {
+    evento: 'payment_succeeded', refTipo: 'consultoria_pedido', refId: p.id, valor: p.total_pago,
+    origem: { canal: p.canal, atribuicao: p.atribuicao, parceiro_codigo: p.parceiro_codigo, consent_marketing: p.consent_marketing },
+  });
+  await marcarLeadGanho(sql, 'consultoria_pedido', p.id);
+  await contaVirouPedido(sql, p.cnpj, 'cliente').catch(e => console.error('[outbound] cliente:', e.message));
+  await aoConsultoriaPaga(sql, { refId: p.id, email: p.email }).catch(e => console.error('[regua] indicação:', e.message));
+  try {
+    await enviaContrato(atual);
+    await sql`UPDATE consultoria_pedidos SET contrato_enviado_em = NOW() WHERE id = ${p.id}`;
+  } catch (e) {
+    console.error('[consultoria] envio do contrato:', e.message);
+  }
+  return { resultado: 'liberado' };
+}
+
 export async function tratarWebhookConsultoria(event, payment) {
-  if (!sql || !payment) return false;
+  if (!sql || !payment) return null;
   const ref = String(payment.externalReference || '');
   let rows = [];
   if (ref.startsWith('cons-pedido-')) {
@@ -350,56 +444,57 @@ export async function tratarWebhookConsultoria(event, payment) {
     // Parcela sem referência própria: acha o pedido pelo parcelamento.
     rows = await sql`SELECT * FROM consultoria_pedidos WHERE asaas_installment_id = ${String(payment.installment)}`;
   }
-  if (!rows.length) return ref.startsWith('cons-pedido-');
+  if (!rows.length) return ref.startsWith('cons-pedido-') ? { resultado: 'pedido_inexistente' } : null;
   const p = rows[0];
+  const ehParcela = Number(p.parcelas) > 1;
+  // A cobrança que aprovou o pedido (ou a 1ª, antes do pagamento). Parcelado: só ela muda o pedido.
+  const daAprovacao = !ehParcela || String(payment.id) === String(p.asaas_payment_id);
+
+  // Cartão recusado: o pedido segue "pendente" e a mesma fatura aceita outro cartão.
+  if (asaas.RECUSAS.has(event)) {
+    if (p.status !== 'pendente') return { resultado: 'ignorado', motivo: `pedido ${p.status}` };
+    await sql`UPDATE consultoria_pedidos SET recusado_em = NOW(), recusa_motivo = ${event} WHERE id = ${p.id}`;
+    await aoCartaoRecusado(sql, { refTipo: 'consultoria_pedido', refId: p.id, email: p.email, produto: 'Consultoria ' + p.servico_nome,
+      fatura: p.asaas_invoice_url, voltar: `/contratar?pedido=${p.id}&t=${p.token}` }).catch(e => console.error('[regua] recusa consultoria:', e.message));
+    return { resultado: 'recusa_registrada', motivo: event };
+  }
 
   const { status, libera, revoga } = asaas.traduzEvento(event);
-  if (!status) return true;
+  if (!status) return { resultado: 'ignorado', motivo: 'evento sem tradução' };
+  const parcela = await gravarParcela(p, payment, status);
 
   if (libera) {
     // Parcelas seguintes também chegam como pagas: o pedido já está aprovado.
-    if (p.status === 'aprovado') return true;
-    // Confere na API do Asaas antes de aprovar (growth/pagamento.js).
-    const conf = await pagamentoConfere(payment, {
-      referencia: `cons-pedido-${p.id}`,
-      installment: p.asaas_installment_id,
-      valorMinimo: Number(p.parcelas) > 1 ? p.valor_parcela : p.total_pago,
-    }, asaas.obterCobranca);
-    if (!conf.ok) {
-      console.error(`[consultoria] webhook NÃO conferiu, pedido ${p.id}: ${conf.motivo}`);
-      await avisaAnders(`ATENÇÃO: pagamento do pedido nº ${p.id} não conferiu`, `<p>O webhook do Asaas avisou pagamento do pedido nº ${p.id}, mas a consulta à API não confirmou: ${conf.motivo}. Nada foi liberado. Confira no painel do Asaas.</p>`);
-      return true;
-    }
-    const [atual] = await sql`
-      UPDATE consultoria_pedidos SET status = 'aprovado', pago_em = NOW()
-      WHERE id = ${p.id} AND status <> 'aprovado' RETURNING *
-    `;
-    if (!atual) return true; // outra entrega do mesmo evento chegou antes
-    // Venda = webhook conferido. Valor = total contratado (não só a 1ª parcela).
-    await registrarConversao(sql, {
-      evento: 'payment_succeeded', refTipo: 'consultoria_pedido', refId: p.id, valor: p.total_pago,
-      origem: { canal: p.canal, atribuicao: p.atribuicao, parceiro_codigo: p.parceiro_codigo, consent_marketing: p.consent_marketing },
-    });
-    await marcarLeadGanho(sql, 'consultoria_pedido', p.id);
-    await contaVirouPedido(sql, p.cnpj, 'cliente').catch(e => console.error('[outbound] cliente:', e.message));
-    await aoConsultoriaPaga(sql, { refId: p.id, email: p.email }).catch(e => console.error('[regua] indicação:', e.message));
-    try {
-      await enviaContrato(atual);
-      await sql`UPDATE consultoria_pedidos SET contrato_enviado_em = NOW() WHERE id = ${p.id}`;
-    } catch (e) {
-      console.error('[consultoria] envio do contrato:', e.message);
-    }
-    return true;
+    if (p.status === 'aprovado') return { resultado: parcela ? 'parcela_paga' : 'ja_aprovado', motivo: parcela ? `parcela ${parcela.numero || '?'}` : undefined };
+    return liberarPedidoConsultoria(p, payment);
   }
+
+  // Parcela vencida de pedido já aprovado: o contrato continua, sai o aviso D0 e D5
+  // com o link da fatura (transacional, REGUA_ATIVA; cancela sozinho se for paga).
+  if (status === 'vencido' && p.status === 'aprovado') {
+    if (!parcela) return { resultado: 'ignorado', motivo: 'vencimento de pedido aprovado sem parcela' };
+    const n = await aoParcelaVencida(sql, {
+      paymentId: String(payment.id), email: p.email, produto: 'Consultoria ' + p.servico_nome, numero: parcela.numero,
+      total: p.parcelas, valor: parcela.valor, vencimento: parcela.vencimento instanceof Date ? parcela.vencimento.toISOString().slice(0, 10) : parcela.vencimento,
+      fatura: parcela.invoice_url || payment.invoiceUrl || null,
+    }).catch(e => { console.error('[regua] parcela vencida:', e.message); return 0; });
+    return { resultado: 'parcela_vencida', motivo: `parcela ${parcela.numero || '?'}; ${n} aviso(s) agendado(s)` };
+  }
+
+  // Outra parcela apagada, estornada ou contestada: fica na tabela de parcelas,
+  // o pedido (e o contrato) continuam. A venda no livro não muda.
+  if (!daAprovacao) return { resultado: 'parcela', motivo: `parcela ${parcela?.numero || '?'}: ${status}` };
 
   // Estorno e chargeback desfazem a venda no livro de conversões, inclusive o
   // estorno em andamento de pedido que continua "aprovado" (regra logo abaixo).
   await estornarConversao(sql, { refTipo: 'consultoria_pedido', refId: p.id, status });
 
   if (revoga) {
+    // Pedido nunca pago com a cobrança apagada vira "cancelado"; pago, vira o status do estorno.
+    if (status === 'cancelado' && p.status === 'aprovado') return { resultado: 'ignorado', motivo: 'cobrança paga não se apaga' };
     await sql`UPDATE consultoria_pedidos SET status = ${status} WHERE id = ${p.id}`;
     await avisaAnders(`Pedido de consultoria nº ${p.id}: ${status}`, consultoriaStatus(p, status));
-    return true;
+    return { resultado: 'revogado', motivo: status };
   }
 
   // Vencido/estorno em andamento etc.: só muda o status de quem ainda não pagou.
@@ -409,6 +504,31 @@ export async function tratarWebhookConsultoria(event, payment) {
       await aoCobrancaVencida(sql, { refTipo: 'consultoria_pedido', refId: p.id, email: p.email, produto: 'Consultoria ' + p.servico_nome, fatura: p.asaas_invoice_url })
         .catch(e => console.error('[regua] vencida consultoria:', e.message));
     }
+    return { resultado: 'status', motivo: status };
   }
-  return true;
+  return { resultado: 'sem_mudanca', motivo: `pedido ${p.status}` };
+}
+
+// ── Conferência de reserva (mesmo caminho do webhook) ──
+// A tela de retorno e a rotina de 10 min (ead/liberacao.js) consultam a cobrança
+// na API quando o webhook não chega. Mesma regra do EAD: só depois de 15 s do
+// pedido, no máximo 1 consulta a cada 5 s por pedido.
+export async function conferirPedidoConsultoria(id, { forcar = false } = {}) {
+  if (!sql || !asaas.asaasConfigurado()) return null;
+  const apos = forcar ? 0 : (parseInt(process.env.ASAAS_CONFERIR_APOS_S, 10) || 15) * 1000;
+  const [p] = await sql`
+    UPDATE consultoria_pedidos SET ultima_consulta_asaas = NOW()
+     WHERE id = ${parseInt(id, 10) || 0} AND status IN ('pendente', 'vencido') AND asaas_payment_id IS NOT NULL
+       AND created_at < ${new Date(Date.now() - apos).toISOString()}::timestamptz
+       AND (ultima_consulta_asaas IS NULL OR ultima_consulta_asaas < NOW() - INTERVAL '5 seconds')
+    RETURNING *`;
+  if (!p) return null;
+  const real = await asaas.obterCobranca(p.asaas_payment_id);
+  if (!['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(String(real?.status))) return { resultado: 'sem_mudanca', motivo: real?.status };
+  await gravarParcela(p, real, 'aprovado');
+  const r = await liberarPedidoConsultoria(p, { id: real.id }, { obter: async () => real });
+  if (r.resultado === 'liberado' || r.resultado === 'nao_conferiu') {
+    await registrarConferencia(sql, { referencia: `cons-pedido-${p.id}`, paymentId: String(real.id), resultado: r.resultado, motivo: 'webhook não chegou; conferido pela consulta à API' + (r.motivo ? ` (${r.motivo})` : '') });
+  }
+  return r;
 }

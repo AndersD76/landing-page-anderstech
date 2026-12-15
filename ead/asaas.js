@@ -100,8 +100,19 @@ function vencimentoPadrao(diasFrente = 3) {
 // `referencia` identifica o pedido no webhook: 'ead-order-N' (cursos) ou
 // 'cons-pedido-N' (consultoria). Com `parcelas` > 1 vira cobrança parcelada:
 // o Asaas cria uma cobrança por parcela, mensais, todas com a mesma referência,
-// e devolve a PRIMEIRA (com o id do parcelamento em `installment`).
-export async function criarCobranca({ customerId, valor, descricao, orderId, billingType, referencia, parcelas = 1, valorParcela }) {
+// e devolve a PRIMEIRA (com o id do parcelamento em `installment`). Sem
+// `valorParcela`, manda o total (totalValue) e o Asaas divide e acerta os
+// centavos na última parcela: é o caso do curso, parcelado sem juros.
+//
+// `retorno` (13/12/2026): quem pagava com cartão ou boleto ficava na fatura do
+// Asaas e não voltava ao site. Com callback.successUrl + autoRedirect, o Asaas
+// manda a pessoa de volta depois de pagar. O Asaas só aceita successUrl do
+// domínio cadastrado na conta: se recusar, a cobrança sai sem callback (o
+// checkout nunca quebra por isso) e a recusa fica em `retornoRecusado` para o
+// painel de pagamentos mostrar.
+export const retornoRecusado = { em: null, motivo: null };
+
+export async function criarCobranca({ customerId, valor, descricao, orderId, billingType, referencia, parcelas = 1, valorParcela, retorno }) {
   const ref = referencia || `ead-order-${orderId}`;
   const body = {
     customer: customerId,
@@ -111,11 +122,24 @@ export async function criarCobranca({ customerId, valor, descricao, orderId, bil
     externalReference: ref,
   };
   if (parcelas > 1) {
-    // Parcelado: em vez de `value`, o Asaas pede quantidade e valor da parcela.
+    // Parcelado: em vez de `value`, o Asaas pede a quantidade e o valor da parcela (ou o total).
     body.installmentCount = parcelas;
-    body.installmentValue = Number(valorParcela);
+    if (valorParcela) body.installmentValue = Number(valorParcela);
+    else body.totalValue = Number(valor);
   } else {
     body.value = Number(valor);
+  }
+  if (retorno && billingType !== 'PIX') {
+    try {
+      return await call('/payments', { method: 'POST', idempotencyKey: ref, body: { ...body, callback: { successUrl: retorno, autoRedirect: true } } });
+    } catch (err) {
+      if (err.status !== 400) throw err;
+      retornoRecusado.em = new Date().toISOString();
+      retornoRecusado.motivo = err.message;
+      console.error(`[asaas] volta ao site recusada (${err.message}); cobrança ${ref} sai sem callback`);
+      // Outra chave de idempotência: a 1ª tentativa não criou cobrança (400).
+      return call('/payments', { method: 'POST', idempotencyKey: `${ref}-sem-retorno`, body });
+    }
   }
   return call('/payments', { method: 'POST', idempotencyKey: ref, body });
 }
@@ -124,6 +148,11 @@ export async function criarCobranca({ customerId, valor, descricao, orderId, bil
 // confirma pelo webhook PAYMENT_REFUNDED, que revoga a matrícula.
 export async function estornarCobranca(paymentId) {
   return call(`/payments/${encodeURIComponent(paymentId)}/refund`, { method: 'POST', body: {} });
+}
+
+// Cartão parcelado: o Asaas estorna o parcelamento inteiro, não a 1ª parcela sozinha.
+export async function estornarParcelamento(installmentId) {
+  return call(`/installments/${encodeURIComponent(installmentId)}/refund`, { method: 'POST', body: {} });
 }
 
 export async function obterQrCodePix(paymentId) {
@@ -162,4 +191,75 @@ const REVOGAM = new Set(['estornado', 'chargeback', 'cancelado']);
 export function traduzEvento(evento) {
   const status = EVENTOS[evento] || null;
   return { status, libera: status === 'aprovado', revoga: REVOGAM.has(status) };
+}
+
+// ── Cartão parcelado no curso (13/12/2026) ───────────────────────────────────
+// Sem juros: o total é o mesmo preço do curso (preço novo não se cria aqui).
+// Parcela mínima de R$ 50 para a taxa do cartão não comer a parcela, e no
+// máximo EAD_PARCELAS_MAX vezes (padrão 6). EAD_PARCELAS_MAX=1 desliga.
+export const PARCELA_MINIMA_EAD = 50;
+
+export function parcelasCartaoEad(valor, max = parseInt(process.env.EAD_PARCELAS_MAX, 10) || 6) {
+  const v = Number(valor);
+  if (!(v > 0)) return [];
+  const n = Math.max(1, Math.min(max, 12, Math.floor(v / PARCELA_MINIMA_EAD)));
+  return Array.from({ length: n }, (_, i) => ({ parcelas: i + 1, valorParcela: Math.floor((v / (i + 1)) * 100) / 100, total: v }));
+}
+
+// ── Configuração do webhook no Asaas (só leitura; ajuste atrás de flag) ──────
+// Nunca houve cobrança real até 12/12/2026, então nada provava que o webhook
+// chega. O app confere sozinho (no boot e 1x por dia) e o painel /admin/operacao
+// mostra o que falta. Com ASAAS_AUTOCONFIG_WEBHOOK=true, o próprio app cria ou
+// corrige o webhook (URL, eventos, fila) com a chave do servidor; desligado por
+// padrão porque muda a configuração do gateway.
+export const EVENTOS_WEBHOOK = [...Object.keys(EVENTOS), ...RECUSAS];
+export const CAMINHO_WEBHOOK = '/ead/api/webhook/asaas';
+
+export function modoChave(k = process.env.ASAAS_API_KEY) {
+  if (!k) return 'ausente';
+  if (k.startsWith('$aact_prod_')) return 'producao';
+  if (k.startsWith('$aact_hmlg_')) return 'sandbox';
+  return 'desconhecido';
+}
+
+export async function listarWebhooks() {
+  const r = await call('/webhooks');
+  return Array.isArray(r?.data) ? r.data : [];
+}
+
+/**
+ * @returns {Promise<{ok:boolean, modo:string, problemas:string[], webhook:object|null, acao:string|null, conferidoEm:string}>}
+ */
+export async function conferirWebhookAsaas({ appUrl = process.env.APP_URL || 'https://anderstech.net', token = process.env.ASAAS_WEBHOOK_TOKEN, autoconfig = process.env.ASAAS_AUTOCONFIG_WEBHOOK === 'true', email } = {}) {
+  const base = { modo: modoChave(), conferidoEm: new Date().toISOString(), acao: null, webhook: null };
+  if (!asaasConfigurado()) return { ...base, ok: false, problemas: ['ASAAS_API_KEY não configurada'] };
+  const url = String(appUrl).replace(/\/$/, '') + CAMINHO_WEBHOOK;
+  const problemas = [];
+  if (!token) problemas.push('ASAAS_WEBHOOK_TOKEN não configurado no servidor: todo webhook é recusado');
+  const lista = await listarWebhooks();
+  const w = lista.find(x => x.url === url) || null;
+  const faltando = w ? EVENTOS_WEBHOOK.filter(e => !(w.events || []).includes(e)) : EVENTOS_WEBHOOK;
+  if (!w) problemas.push(`nenhum webhook do Asaas aponta para ${url}` + (lista.length ? ` (há ${lista.length} com outra URL)` : ''));
+  else {
+    if (w.enabled === false) problemas.push('webhook desativado no Asaas');
+    if (w.interrupted) problemas.push('fila de webhooks INTERROMPIDA no Asaas: os eventos param de chegar até reativar');
+    if (w.apiVersion && Number(w.apiVersion) !== 3) problemas.push(`webhook na API v${w.apiVersion}, esperado v3`);
+    if (w.hasAuthToken === false) problemas.push('webhook sem token de autenticação: o site recusa tudo (401)');
+    if (faltando.length) problemas.push('eventos não assinados: ' + faltando.join(', '));
+  }
+  let acao = null;
+  if (problemas.length && autoconfig && token) {
+    const corpo = {
+      name: 'anderstech.net', url, email: email || undefined, enabled: true, interrupted: false, apiVersion: 3,
+      authToken: token, sendType: 'SEQUENTIALLY',
+      events: [...new Set([...(w?.events || []), ...EVENTOS_WEBHOOK])],
+    };
+    if (w) { await call(`/webhooks/${encodeURIComponent(w.id)}`, { method: 'PUT', body: corpo }); acao = 'atualizado'; }
+    else { await call('/webhooks', { method: 'POST', body: corpo }); acao = 'criado'; }
+    console.warn(`[asaas] webhook ${acao} automaticamente (ASAAS_AUTOCONFIG_WEBHOOK): ${problemas.join('; ')}`);
+  }
+  return {
+    ...base, ok: problemas.length === 0, problemas, acao,
+    webhook: w ? { id: w.id, url: w.url, enabled: w.enabled, interrupted: w.interrupted, apiVersion: w.apiVersion, hasAuthToken: w.hasAuthToken, faltando } : null,
+  };
 }

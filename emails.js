@@ -1,3 +1,5 @@
+import { EMPRESA } from './config/empresa.js';
+
 const BRAND = { navy: '#203864', red: '#FE0000', paper: '#F4F6FA', white: '#FFFFFF' };
 
 export function esc(str) {
@@ -167,16 +169,33 @@ export function eadBoasVindas({ nome }) {
 </div>`);
 }
 
-export function eadMatriculaConfirmada({ nome, curso }) {
+// Recibo da compra do curso (13/12/2026): antes dizia "o comprovante fica no
+// histórico de pedidos", mas o histórico não mostrava comprovante nem valor.
+// Agora o e-mail É o recibo: pedido, valor, forma de pagamento, data e o link do
+// comprovante que o Asaas gera (quando há cobrança).
+const METODO_EAD = { pix: 'Pix', cartao: 'Cartão de crédito', boleto: 'Boleto', cupom: 'Cupom de desconto' };
+export function eadMatriculaConfirmada({ nome, curso, pedido, valor, metodo, parcelas, pagoEm, comprovante }) {
+  const v = Number(valor);
+  const forma = metodo === 'cupom' || v === 0 ? 'Cupom de 100%: nenhum valor cobrado'
+    : `${METODO_EAD[metodo] || 'Pagamento'}${Number(parcelas) > 1 ? ` em ${parcelas}x de ${moedaBR(Math.floor((v / parcelas) * 100) / 100)} sem juros` : ' à vista'}`;
+  const data = (pagoEm ? new Date(pagoEm) : new Date()).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const recibo = pedido ? `<div class="meta">
+<b>Recibo · pedido nº ${esc(pedido)}</b><br>
+${esc(curso)}<br>
+Valor: <b>${moedaBR(v || 0)}</b> · ${esc(forma)}<br>
+Data: ${esc(data)} · Anders Tech, CNPJ ${esc(EMPRESA.cnpj)}
+</div>` : '';
   return layout(`<div class="body">
 <h2>Pagamento confirmado!</h2>
-<p>Olá, ${esc(nome.split(' ')[0])}. Seu pagamento foi aprovado e você já tem acesso ao treinamento <b>${esc(curso)}</b>.</p>
+<p>Olá, ${esc(String(nome || '').split(' ')[0])}. Seu pagamento foi aprovado e você já tem acesso ao treinamento <b>${esc(curso)}</b>.</p>
+${recibo}
 <div class="meta">
 Acesso vitalício · Templates para download · Certificado de conclusão ao final
 </div>
 <a href="https://anderstech.net/ead/meus-cursos" class="cta">Acessar meus treinamentos</a>
 <hr class="divider">
-<p>O comprovante do pagamento fica disponível no seu histórico de pedidos.</p>
+${comprovante ? `<p>Comprovante do pagamento emitido pelo Asaas: <a href="${esc(comprovante)}">abrir o comprovante</a>.</p>` : ''}
+${v > 0 ? '<p>Garantia de 7 dias: se não gostar, peça o reembolso em "Meus cursos", no histórico de pedidos.</p>' : ''}
 </div>`);
 }
 
@@ -235,6 +254,7 @@ export function consultoriaPagoCliente(p, linkContrato) {
 ${resumoPedido(p)}
 <p>O contrato preenchido, com o registro do seu aceite, vai em anexo. Ele também fica disponível neste link:</p>
 <a href="${esc(linkContrato)}" class="cta">Baixar o contrato</a>
+${p.comprovante_url ? `<p>Comprovante do pagamento emitido pelo Asaas: <a href="${esc(p.comprovante_url)}">abrir o comprovante</a>.</p>` : ''}
 <hr class="divider">
 <p>Dúvidas? Fale com a gente no WhatsApp:</p>
 <a href="https://wa.me/5554999648368" style="color:${BRAND.navy};font-size:14px;font-weight:600;text-decoration:none">(54) 99964-8368 →</a>

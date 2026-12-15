@@ -19,6 +19,7 @@ import { dados as dadosPbqph } from '../pbqph/dados.js';
 import { layout, esc } from '../emails.js';
 import { EMPRESA } from '../config/empresa.js';
 import { avisoDonoAtivo } from '../config/email.js';
+import { iniciarConferencias } from '../ead/liberacao.js';
 
 const SITE = 'https://anderstech.net';
 const brt = () => new Date(Date.now() - 3 * 3600_000);
@@ -262,6 +263,9 @@ export function iniciar(sql, { resend } = {}) {
     await carregarFaixas().catch(loga('faixas de IP'));
   })();
   setInterval(() => { gravarCrawlers(sql).catch(loga('crawlers')); }, 5 * 60_000).unref();
+  // Pagamentos: pedidos pendentes das últimas 72 h conferidos na API do Asaas a cada
+  // 10 min (cobre webhook que não chegou) e a configuração do webhook lida 1x por dia.
+  iniciarConferencias();
   setInterval(async () => {
     const h = brt().getUTCHours(), dow = brt().getUTCDay(), d = hojeBR(), s = semanaBR();
     try {

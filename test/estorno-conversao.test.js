@@ -79,6 +79,8 @@ test('curso EAD: estorno pelo webhook tira a venda do painel; reenvio do webhook
   assert.equal((await venda('ead_order', o.id)).estornada_em, null);
   assert.deepEqual(await vendasNoPainel('organico'), { vendas: 1, receita: 197 });
 
+  // Estorno só tira o acesso se a API do Asaas confirmar (ead/liberacao.js, 13/12/2026).
+  COBRANCAS.get(payment.id).status = 'REFUNDED';
   await webhook('PAYMENT_REFUNDED', payment);
   const v1 = await venda('ead_order', o.id);
   assert.ok(v1.estornada_em, 'venda marcada como estornada');

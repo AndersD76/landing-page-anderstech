@@ -10,7 +10,8 @@
 // e a sequência não tem mais tarefa de ligação. Envia só com:
 //   OUTBOUND_ATIVO=true + OUTBOUND_REMETENTE  (domínio secundário verificado no Resend)
 //   OUTBOUND_AUTO_LOTE=N                      (opcional: N contas novas por dia útil, sem clique)
-//   REGUA_ATIVA=true                          (isca, checkout abandonado, cobrança vencida, indicação)
+//   REGUA_ATIVA=true                          (isca, checkout abandonado em 1 h/24 h/72 h, cartão recusado,
+//                                              cobrança e parcela vencidas, indicação)
 // Toda mensagem: 1 objetivo, 1 CTA, UTM, clique rastreado e descadastro em 1 clique
 // (link + cabeçalho List-Unsubscribe-Post, RFC 8058).
 
@@ -67,6 +68,7 @@ const btn = (href, txt) => `<a href="${href}" class="cta">${esc(txt)}</a>`;
 // Cada modelo: assunto(p), html(tok, p). `p` são os params gravados na fila.
 const mes = (iso) => iso ? new Date(iso + 'T12:00:00-03:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : 'em breve';
 const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dataBR = (iso) => { const d = new Date(String(iso).slice(0, 10) + 'T12:00:00-03:00'); return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('pt-BR'); };
 // Preço "a partir de" pela regra do site, para a distância da conta (comercial/index.js).
 const frasePreco = (p) => {
   const v = precoAPartirDe(p.km);
@@ -148,7 +150,19 @@ export const MODELOS = {
   },
   'checkout-24h': {
     assunto: (p) => `Ainda quer ${p.produto}?`,
-    html: (t, p) => `<p>Passando só para lembrar do pedido de <b>${esc(p.produto)}</b>. Se mudou de ideia, tudo bem, este é o último lembrete.</p>${p.fatura ? btn(p.fatura, 'Concluir o pagamento') : btn(link(t, p.voltar || '/', 'regua-checkout', '24h'), 'Voltar ao pedido')}`,
+    html: (t, p) => `<p>Passando só para lembrar do pedido de <b>${esc(p.produto)}</b>. Se mudou de ideia, tudo bem: é só ignorar.</p>${p.fatura ? btn(p.fatura, 'Concluir o pagamento') : btn(link(t, p.voltar || '/', 'regua-checkout', '24h'), 'Voltar ao pedido')}`,
+  },
+  // 3º toque (13/12/2026): transacional, sobre um pedido que a própria pessoa abriu.
+  // Sai só se o pedido continuar pendente (aindaFazSentido) e é o último.
+  'checkout-72h': {
+    assunto: (p) => `Último lembrete: ${p.produto}`,
+    html: (t, p) => `<p>O pedido de <b>${esc(p.produto)}</b> continua aberto. Este é o último lembrete: depois dele, não mandamos mais nada sobre este pedido.</p>${p.fatura ? btn(p.fatura, 'Concluir o pagamento') : btn(link(t, p.voltar || '/', 'regua-checkout', '72h'), 'Voltar ao pedido')}<p>Se a forma de pagamento foi o problema, responda este e-mail.</p>`,
+  },
+  // Cartão recusado pelo emissor ou pela análise de risco (evento do Asaas). A mesma
+  // fatura aceita outro cartão; no site dá para trocar para Pix ou boleto.
+  'cartao-recusado': {
+    assunto: (p) => `O cartão não foi aprovado: ${p.produto}`,
+    html: (t, p) => `<p>O pagamento de <b>${esc(p.produto)}</b> no cartão não foi aprovado. Nenhum valor foi cobrado.</p><p>Dá para tentar de novo com outro cartão na mesma página de pagamento, ou voltar ao pedido e escolher Pix ou boleto.</p>${p.fatura ? btn(p.fatura, 'Tentar de novo') : ''}<p><a href="${link(t, p.voltar || '/', 'regua-recusa', 'voltar')}">Voltar ao pedido e trocar a forma de pagamento</a></p>`,
   },
   // Conta criada pelo "Comprar agora" sem chegar a gerar o pedido (12/12/2026): sem
   // pedido não há lembrete de checkout, e o cadastro antes do pagamento criou esse vão.
@@ -163,6 +177,16 @@ export const MODELOS = {
   'cobranca-vencida': {
     assunto: (p) => `Pagamento não identificado: ${p.produto}`,
     html: (t, p) => `<p>A cobrança de <b>${esc(p.produto)}</b> venceu sem pagamento identificado. Se já pagou, desconsidere. Se quiser outra forma de pagamento, responda este e-mail.</p>${p.fatura ? btn(p.fatura, 'Ver a cobrança') : ''}`,
+  },
+  // Parcela da consultoria vencida depois do pedido aprovado (consultoria_parcelas).
+  // Texto só factual: qual parcela, valor, vencimento e o link da fatura no Asaas.
+  'parcela-vencida': {
+    assunto: (p) => `Parcela ${p.numero || ''}${p.total ? ' de ' + p.total : ''} em aberto: ${p.produto}`,
+    html: (t, p) => `<p>A parcela ${p.numero ? '<b>' + esc(p.numero) + (p.total ? ' de ' + esc(p.total) : '') + '</b> ' : ''}de <b>${esc(p.produto)}</b>${p.valor ? ', no valor de <b>' + brl(p.valor) + '</b>' : ''}, venceu${p.vencimento ? ' em ' + esc(dataBR(p.vencimento)) : ''} sem pagamento identificado. Se já pagou, desconsidere.</p>${p.fatura ? btn(p.fatura, 'Ver a fatura e pagar') : ''}<p>Se precisar de outra data ou forma de pagamento, responda este e-mail.</p>`,
+  },
+  'parcela-vencida-d5': {
+    assunto: (p) => `Lembrete: parcela ${p.numero || ''} em aberto: ${p.produto}`,
+    html: (t, p) => `<p>A parcela ${p.numero ? esc(p.numero) + (p.total ? ' de ' + esc(p.total) : '') + ' ' : ''}de <b>${esc(p.produto)}</b>${p.valor ? ' (' + brl(p.valor) + ')' : ''} continua em aberto${p.vencimento ? ' desde ' + esc(dataBR(p.vencimento)) : ''}. Se já pagou, desconsidere: a baixa do boleto pode levar até 3 dias úteis.</p>${p.fatura ? btn(p.fatura, 'Ver a fatura e pagar') : ''}`,
   },
   'indicacao-45d': {
     assunto: () => 'Uma pergunta rápida sobre a consultoria',
@@ -227,13 +251,23 @@ export async function suprimir(sql, email, motivo) {
 // Condição conferida na hora do envio. false = a mensagem perdeu o sentido.
 async function aindaFazSentido(sql, m) {
   if (m.ref_tipo === 'ead_order') {
-    const r = await sql`SELECT status FROM ead_orders WHERE id = ${parseInt(m.ref_id, 10)}`;
-    return m.chave === 'cobranca-vencida' ? r[0]?.status === 'vencido' : r[0]?.status === 'pendente';
+    // Quem já tem o curso (pagou por outro pedido, ex.: trocou o cartão recusado por Pix)
+    // não recebe lembrete nem aviso de recusa do pedido antigo.
+    const r = await sql`SELECT o.status, EXISTS (SELECT 1 FROM ead_enrollments e WHERE e.user_id = o.user_id AND e.course_id = o.course_id AND e.revogada_em IS NULL) AS tem_curso
+                          FROM ead_orders o WHERE o.id = ${parseInt(m.ref_id, 10)}`;
+    if (!r[0] || r[0].tem_curso) return false;
+    return m.chave === 'cobranca-vencida' ? r[0].status === 'vencido' : r[0].status === 'pendente';
   }
   if (m.ref_tipo === 'consultoria_pedido') {
     const r = await sql`SELECT status FROM consultoria_pedidos WHERE id = ${parseInt(m.ref_id, 10)}`;
     if (m.chave === 'indicacao-45d') return r[0]?.status === 'aprovado';
     return m.chave === 'cobranca-vencida' ? r[0]?.status === 'vencido' : r[0]?.status === 'pendente';
+  }
+  if (m.ref_tipo === REF_PARCELA) {
+    // Parcela paga (ou apagada) e pedido estornado encerram os lembretes.
+    const r = await sql`SELECT pa.status, pe.status AS pedido FROM consultoria_parcelas pa JOIN consultoria_pedidos pe ON pe.id = pa.pedido_id
+                          WHERE pa.asaas_payment_id = ${String(m.ref_id)}`;
+    return r[0]?.status === 'vencido' && r[0]?.pedido === 'aprovado';
   }
   if (m.ref_tipo === REF_CADASTRO_COMPRA) {
     // Qualquer pedido do curso encerra: aprovado já comprou; pendente tem o lembrete de checkout.
@@ -369,7 +403,7 @@ export async function aoLeadIsca(sql, { leadId, email, nome, url, optin = false 
 
 export async function aoCheckout(sql, { refTipo, refId, email, produto, fatura, voltar }) {
   if (!sql || !reguaAtiva() || !email) return;
-  for (const [chave, h] of [['checkout-1h', 1], ['checkout-24h', 24]]) {
+  for (const [chave, h] of [['checkout-1h', 1], ['checkout-24h', 24], ['checkout-72h', 72]]) {
     await agendar(sql, { tipo: 'regua', chave, refTipo, refId, email, params: { produto, fatura, voltar }, quando: Date.now() + h * HORA });
   }
 }
@@ -388,6 +422,34 @@ export async function aoCadastroParaCompra(sql, { userId, courseId, slug, produt
 export async function aoCobrancaVencida(sql, { refTipo, refId, email, produto, fatura }) {
   if (!sql || !reguaAtiva() || !email) return;
   await agendar(sql, { tipo: 'regua', chave: 'cobranca-vencida', refTipo, refId, email, params: { produto, fatura }, quando: Date.now() });
+}
+
+// Agenda só se ainda não houver a mesma chave para a mesma referência: o Asaas
+// pode mandar a recusa ou o vencimento mais de uma vez.
+async function agendarUmaVez(sql, args) {
+  const r = await sql`SELECT 1 FROM mensagens WHERE ref_tipo = ${args.refTipo} AND ref_id = ${String(args.refId)} AND chave = ${args.chave} LIMIT 1`;
+  if (r.length) return false;
+  await agendar(sql, args);
+  return true;
+}
+
+/** Cartão recusado: 1 e-mail por pedido, 15 min depois (quem tentar outro cartão na hora e passar não recebe). */
+export async function aoCartaoRecusado(sql, { refTipo, refId, email, produto, fatura, voltar }) {
+  if (!sql || !reguaAtiva() || !email) return false;
+  return agendarUmaVez(sql, { tipo: 'regua', chave: 'cartao-recusado', refTipo, refId, email, params: { produto, fatura, voltar }, quando: Date.now() + 15 * 60_000 });
+}
+
+export const REF_PARCELA = 'consultoria_parcela';
+
+/** Parcela vencida da consultoria: aviso no dia (D0) e lembrete no D5, por parcela. */
+export async function aoParcelaVencida(sql, { paymentId, email, produto, numero, total, valor, vencimento, fatura }) {
+  if (!sql || !reguaAtiva() || !email || !paymentId) return 0;
+  const params = { produto, numero, total, valor, vencimento, fatura };
+  let n = 0;
+  for (const [chave, dias] of [['parcela-vencida', 0], ['parcela-vencida-d5', 5]]) {
+    if (await agendarUmaVez(sql, { tipo: 'regua', chave, refTipo: REF_PARCELA, refId: paymentId, email, params, quando: Date.now() + dias * DIA })) n++;
+  }
+  return n;
 }
 
 export async function aoConsultoriaPaga(sql, { refId, email }) {

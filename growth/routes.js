@@ -25,6 +25,7 @@ import { csvsGoogleAdsEditor } from './midia.js';
 import { dados as dadosPbqph } from '../pbqph/dados.js';
 import { readFileSync } from 'node:fs';
 import { chaveServicoOk, dadosPainel, htmlPainel, mudarStatusTarefa } from './painel.js';
+import { painelPagamentos } from '../ead/liberacao.js';
 
 const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
 const resend = criarResend(); // recusa do Resend vira erro (config/email.js)
@@ -512,6 +513,13 @@ export function router({ adminAuth, send404 }) {
       estado.fila = f; estado.contas = c;
     }
     res.json(estado);
+  });
+
+  // Pagamentos (Asaas): últimos eventos do webhook, falhas, pedidos à espera e a
+  // configuração do webhook lida na API (?conferir=1 lê de novo, só leitura).
+  r.get('/api/admin/operacao/pagamentos', adminAuth, async (req, res) => {
+    try { res.json(await painelPagamentos({ conferir: req.query.conferir === '1' })); }
+    catch (err) { console.error('[admin] pagamentos:', err.message); res.status(500).json({ error: 'Erro ao ler os pagamentos' }); }
   });
 
   r.get('/api/admin/operacao/contas', adminAuth, async (req, res) => {
