@@ -85,6 +85,16 @@
 .ct-tabela td a{color:#203864;font-weight:600}
 .ct-tabela-nota{font-size:.88rem}
 .ct-quem p{color:#46577a;line-height:1.6;max-width:820px}
+/* Celular: a tabela vira lista (com rolagem lateral o preço ficava fora da tela). */
+@media(max-width:600px){
+  .ct-tabela table{min-width:0}
+  .ct-tabela thead{display:none}
+  .ct-tabela tbody tr{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px;border-bottom:1px solid #e1e6ef}
+  .ct-tabela tbody th,.ct-tabela tbody td{border:0;padding:0}
+  .ct-tabela tbody td:nth-of-type(1){grid-column:1/-1;grid-row:2;color:#8190ac;font-size:.86rem}
+  .ct-tabela tbody td:nth-of-type(2){grid-column:2;grid-row:1;text-align:right;white-space:nowrap}
+  .ct-tabela tbody td:nth-of-type(3){grid-column:1/-1;grid-row:3;font-size:.88rem}
+}
 /* Celular: o preço vem logo depois de serviço e empresa, não no fim do formulário. */
 @media(max-width:860px){
   .ct-main{display:flex;flex-direction:column;gap:0}

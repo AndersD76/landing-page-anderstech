@@ -260,7 +260,7 @@ export function renderDetalhe(c, modulos = [], promo = false, estado = {}) {
   // cético, 13/12/2026). Mesmos fatos da seção "Sobre" da home.
   const quemEnsina = `<section class="content-section" id="quem-ensina"><h2>Quem está por trás do curso</h2>
 <div class="quem"><img src="/assets/FOTO_PERFIL_NOVA.jpg" alt="Daniel Anders" width="96" height="96" loading="lazy">
-<p class="lead-txt"><b>Daniel Anders</b>, engenheiro eletricista e consultor desde 2004, conduz a Anders Tech, consultoria de gestão da qualidade de Passo Fundo/RS que implanta ISO 9001 e PBQP-H em indústrias e construtoras. Dúvidas sobre o curso: ${duvida}.</p></div></section>`;
+<p class="lead-txt"><b>Daniel Anders</b>, engenheiro eletricista e consultor desde 2004, conduz a Anders Tech, consultoria de gestão da qualidade de Passo Fundo/RS que implanta ISO 9001 e PBQP-H em indústrias e construtoras. Dúvidas sobre o curso: ${duvida.replace('Dúvida antes de comprar? Fale no WhatsApp', 'fale no WhatsApp')}.</p></div></section>`;
 
   const objetivo = c.objetivo ? `<p class="lead-txt">${esc(c.objetivo)}</p>` : '';
   const descricao = c.descricao && c.descricao !== c.objetivo ? `<p class="lead-txt">${esc(c.descricao)}</p>` : '';

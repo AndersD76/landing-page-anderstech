@@ -745,3 +745,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 @media (max-width: 860px) {
   .ganhos, .oferta-home { grid-template-columns: 1fr; }
 }
+/* No celular a 3ª linha do título ("sem parar a fábrica", 44px) passava de 375px
+   com white-space:nowrap e cortava a palavra. Quebra a linha em vez de vazar. */
+@media (max-width: 480px) {
+  .hero h1 .blk { white-space: normal !important; }
+}
