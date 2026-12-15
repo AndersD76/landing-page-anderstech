@@ -17,7 +17,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const aqui = fileURLToPath(new URL('.', import.meta.url));
 const raiz = join(aqui, '..', '..');
-const PORTA = 3993, P_ASAAS = 3991, P_RESEND = 3992;
+// Portas sorteadas: outra sessão de teste na mesma máquina pode estar usando as fixas.
+const PORTA = 5200 + Math.floor(Math.random() * 300) * 3, P_ASAAS = PORTA + 1, P_RESEND = PORTA + 2;
 const B = `http://127.0.0.1:${PORTA}`, K = 'chave-admin-teste', TOKEN_WH = 'token-webhook-teste';
 const CHAVE_SANDBOX = '$aact_hmlg_000teste_local';
 const ok = (m) => console.log('ok  ' + m);

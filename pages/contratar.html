@@ -425,6 +425,8 @@
     var box = $('retorno'), n = 0;
     box.classList.remove('ct-oculto');
     box.innerHTML = '<h2>Conferindo o seu pagamento…</h2><p>Isso leva alguns segundos.</p>';
+    // No celular o aviso fica abaixo do topo da página: leva a pessoa até ele.
+    setTimeout(function () { box.scrollIntoView({ block: 'center' }); }, 50);
     function botao(href, txt) { return '<a class="ct-btn" href="' + href + '">' + txt + '</a>'; }
     function consulta() {
       fetch(API + '/pedido/' + encodeURIComponent(id) + '?t=' + encodeURIComponent(token)).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
