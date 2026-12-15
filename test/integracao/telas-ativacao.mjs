@@ -96,7 +96,8 @@ try {
     assert.match(oferta, /Aula grátis concluída/);
     assert.match(oferta, /Próxima aula:/);
     assert.match(oferta, /R\$\s?\d/);
-    assert.match(oferta, /Pagamento à vista/);
+    // A oferta mostra o parcelamento real do Asaas (até 6x sem juros, parcela mínima R$ 50).
+    assert.match(oferta, /Em até \d+x de R\$ [\d.,]+ sem juros no cartão, ou Pix e boleto/);
     await page.evaluate(() => document.querySelector('.offer-box').scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(200);
     await page.screenshot({ path: join(SAIDA, `ativacao-paywall-player-${largura}.png`) });
