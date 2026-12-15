@@ -35,6 +35,9 @@ const router = Router();
 // ═══════════════════════════════════════════════════════════════════
 import { PROMO, promoAtiva } from '../promo.js';
 import { renderGrade, renderDetalhe, injetar, schemaCursos, renderAulaGratis, cssDaAula, headDoCurso, TEXTO_GARANTIA } from './render.js';
+// Preço "de" só quando foi praticado (ead/catalogo.js); depoimentos e alunos da página do curso.
+import { comPrecoReal, precoAnterior } from './catalogo.js';
+import { provaDoCurso, depoimentosRouter } from './depoimentos.js';
 import { podeReembolsar } from './garantia.js';
 
 // ═══════════════════════════════════════════════════════════════════
@@ -140,7 +143,7 @@ router.get('/ead/api/courses', async (req, res) => {
       const enr = await sql`SELECT c.slug FROM ead_enrollments e JOIN ead_courses c ON c.id = e.course_id WHERE e.user_id = ${req.session.eadUser.id} AND e.revogada_em IS NULL`;
       enrolledSlugs = enr.map(r => r.slug);
     }
-    const result = courses.map(c => ({ ...c, promo_gratuito: promo, enrolled: enrolledSlugs.includes(c.slug) }));
+    const result = courses.map(c => ({ ...comPrecoReal(c), promo_gratuito: promo, enrolled: enrolledSlugs.includes(c.slug) }));
     // #62: a pagina fazia uma chamada separada a /ead/api/promo so pela data.
     res.json({ courses: result, promo: promo ? { ativa: true, fim: PROMO.fim.toISOString(), label: PROMO.label } : { ativa: false } });
   } catch (err) {
@@ -172,7 +175,7 @@ router.get('/ead/api/courses/:slug', async (req, res) => {
       enrolled = enr.length > 0;
     }
 
-    res.json({ ...course, modules, enrolled, promo_gratuito: promoAtiva() });
+    res.json({ ...comPrecoReal(course), modules, enrolled, promo_gratuito: promoAtiva() });
   } catch (err) {
     console.error('EAD course detail error:', err);
     res.status(500).json({ error: 'Erro ao buscar curso' });
@@ -306,7 +309,7 @@ router.get('/ead/api/aulas-gratis', requireEadAuth, async (req, res) => {
         AND NOT EXISTS (SELECT 1 FROM ead_enrollments e WHERE e.user_id = ${userId} AND e.course_id = c.id AND e.revogada_em IS NULL)
       ORDER BY c.ordem
     `;
-    res.json(cursos.filter(c => c.total_aulas > 0));
+    res.json(cursos.filter(c => c.total_aulas > 0).map(comPrecoReal));
   } catch (err) {
     console.error('EAD aulas-gratis error:', err.message);
     res.status(500).json({ error: 'Erro ao buscar cursos' });
@@ -344,12 +347,12 @@ router.get('/ead/api/player/:courseSlug', requireEadAuth, async (req, res) => {
       // do curso); conteúdo, só pela rota da aula, que confere o acesso de novo.
       const modulos = bloquearAlemDaPrimeira(modules);
       return res.json({
-        course, modules: modulos, acesso,
-        oferta: { ...resumoDoCurso(modulos), preco: course.preco, preco_original: course.preco_original,
+        course: comPrecoReal(course), modules: modulos, acesso,
+        oferta: { ...resumoDoCurso(modulos), preco: course.preco, preco_original: precoAnterior(course),
           carga_horaria: course.carga_horaria, garantia: TEXTO_GARANTIA },
       });
     }
-    res.json({ course, modules, acesso });
+    res.json({ course: comPrecoReal(course), modules, acesso });
   } catch (err) {
     console.error('EAD player error:', err);
     res.status(500).json({ error: 'Erro ao carregar curso' });
@@ -1472,11 +1475,13 @@ router.get('/ead/curso/:slug', async (req, res) => {
           html = html.replace('<a href="/ead/login" id="navAuth">Entrar</a>', '<a href="/ead/meus-cursos" id="navAuth">Meus cursos</a>');
         }
 
+        // Prova social só real (ead/depoimentos.js): falha aqui não derruba a página.
+        const prova = await provaDoCurso(sql, c.id).catch((err) => { console.error('[curso] prova:', err.message); return null; });
         const { titulo, head } = headDoCurso(c, modulos, APP_URL, promoAtiva());
         html = html.replace(/<title>[^<]*<\/title>/, `<title>${titulo.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</title>`)
                    .replace('</head>', head + '</head>');
         html = injetar(html, '<div class="loading">Carregando curso...</div>',
-          renderDetalhe(c, modulos, promoAtiva(), { matriculado }));
+          renderDetalhe(c, modulos, promoAtiva(), { matriculado, prova }));
         res.set('Cache-Control', 'private, no-cache');
       }
     }
@@ -1540,5 +1545,9 @@ router.get('/ead/certificado/:code', async (req, res) => {
     res.type('html').send(html);
   } catch { res.redirect('/ead/cursos'); }
 });
+
+// Depoimento do aluno certificado (/ead/curso/<slug>/depoimento): formulário com
+// consentimento explícito; publicação só depois de aprovado no painel de crescimento.
+router.use(depoimentosRouter(sql));
 
 export { router as eadRouter };

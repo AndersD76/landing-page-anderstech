@@ -1097,6 +1097,8 @@ tr.row-highlight td{background:#dbeafe !important;transition:background .2s}
     var txt='Concluí o curso "'+titulo+'" na Anders Tech! 🎓 Certificado verificável: ';
     return '<a href="/ead/api/certificate/'+code+'" target="_blank" class="btn-cert">Baixar certificado (PDF)</a>'
       +'<br><a href="/ead/certificado/'+code+'" style="display:inline-block;margin-top:12px;color:var(--mute);font-size:13px">Verificar certificado</a>'
+      // 13/12/2026: depois do certificado, o convite para o depoimento (ead/depoimentos.js).
+      +((courseData&&courseData.course&&courseData.course.slug)?'<br><a href="/ead/curso/'+courseData.course.slug+'/depoimento" style="display:inline-block;margin-top:8px;font-size:14px;font-weight:600">Conte como foi o curso (depoimento)</a>':'')
       +'<div class="share-box"><div class="share-label">Compartilhe sua conquista</div><div class="share-btns">'
       +'<a class="share-btn s-li" target="_blank" rel="noopener" href="https://www.linkedin.com/sharing/share-offsite/?url='+encodeURIComponent(certUrl)+'">LinkedIn</a>'
       +'<a class="share-btn s-wa" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(txt+certUrl)+'">WhatsApp</a>'

@@ -43,6 +43,42 @@ export function tituloDeBusca(c) {
   return k ? k.tituloBusca : `${c.titulo}: curso online com certificado | Anders Tech`;
 }
 
+/**
+ * Nome legível da página de venda do curso, para a mensagem do WhatsApp
+ * ("Olá! Vim pela página Curso de 5S (/ead/curso/5s-pratica-industrial)") e para
+ * as props da telemetria. Antes saía o slug com espaços ("5s pratica industrial").
+ */
+export function origemCurso(slug, prefixo = 'Curso de') {
+  const k = CURSOS[slug];
+  return `${prefixo} ${k ? k.tema : String(slug || '').replace(/-/g, ' ')}`;
+}
+
+// ── Preço "de" (13/12/2026) ──────────────────────────────────────────────────
+// O banco guarda preco_original (R$ 597, 797, 497, 347) e a página mostrava esse
+// valor riscado ao lado do preço. Nenhum curso foi vendido por ele: os pedidos
+// aprovados até hoje são todos de R$ 0 (promoção de lançamento) e não houve venda
+// paga. Preço "de" que nunca foi praticado é afirmação falsa (regra 3) e risco no
+// CDC (art. 37). O valor só volta à tela para o curso listado aqui, quando o dono
+// confirmar que vendeu por ele.
+export const PRECO_ANTERIOR_PRATICADO = Object.freeze({});
+
+/** Preço "de" que pode aparecer na tela, ou null. */
+export function precoAnterior(c) {
+  if (!c || !PRECO_ANTERIOR_PRATICADO[c.slug]) return null;
+  const de = Number(c.preco_original), por = Number(c.preco);
+  return de > por ? de : null;
+}
+
+/** Cópia do curso com preco_original só quando é real (para APIs e e-mails). */
+export function comPrecoReal(c) {
+  return c ? { ...c, preco_original: precoAnterior(c) } : c;
+}
+
+// Contagem de alunos na página do curso: só aparece a partir deste número. Com
+// 2 ou 3 matrículas, "3 alunos" depõe contra o curso e parece inventado; abaixo
+// do mínimo a página simplesmente não fala de quantidade.
+export const MIN_ALUNOS_PROVA = 20;
+
 // Quais cursos cada página de serviço e de cidade indica. Só curso com relação
 // direta com o assunto da página: link interno irrelevante não ajuda ninguém.
 const ISO = ['iso-9001-2015-interpretacao', 'auditor-interno-iso-9001'];

@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import { layout, esc } from '../emails.js';
 import { EMPRESA } from '../config/empresa.js';
 import { moeda, qtd, TEXTO_GARANTIA } from '../ead/render.js';
+import { precoAnterior } from '../ead/catalogo.js';
 import { OFERTA, precoAPartirDe } from '../comercial/index.js';
 
 const SITE = 'https://anderstech.net';
@@ -284,7 +285,7 @@ export async function dadosAulaGratis(sql, m, agora = Date.now()) {
   if (d.pagando && reguaAtiva()) return null;
   return {
     nome: String(d.nome || '').trim().split(/\s+/)[0] || null, slug: d.slug, titulo: d.titulo,
-    preco: d.preco, preco_original: d.preco_original, carga_horaria: d.carga_horaria,
+    preco: d.preco, preco_original: precoAnterior(d), carga_horaria: d.carga_horaria,
     total_aulas: d.total_aulas, total_modulos: d.total_modulos, modelos: d.modelos,
   };
 }
