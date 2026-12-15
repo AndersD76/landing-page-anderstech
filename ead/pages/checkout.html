@@ -66,6 +66,9 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
 .cupom-msg button{background:none;border:none;color:var(--mute);text-decoration:underline;cursor:pointer;font:inherit;font-weight:400;margin-left:6px;padding:0}
 .gratis-bloco{display:none;text-align:center}
 .gratis-bloco p{font-size:12px;color:var(--mute);margin-top:12px}
+.parcelas-campo{margin-bottom:14px}
+.parcelas-campo label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.parcelas-campo select{width:100%;padding:10px;border:1px solid #ddd;font-family:var(--ff-display);font-size:14px;background:#fff}
 .security{font-size:11px;color:var(--mute);text-align:center;margin-top:16px}
 
 .status-msg{text-align:center;padding:20px;font-size:15px}
@@ -97,6 +100,15 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
 (function(){
   var API='/ead/api';   // #5: base unica, em vez de literal repetido em cada fetch
   var slug=window.location.pathname.split('/').pop();
+  // GA4: purchase uma vez só por pedido (a página de retorno usa a mesma chave), com
+  // valor em reais e transaction_id igual à referência do pedido no Asaas.
+  function registraCompra(id,valor){
+    var chave='at_compra_ead-order-'+id, foi=false;
+    try{if(localStorage.getItem(chave))return}catch(e){}
+    if(typeof gtag==="function"){gtag("event","purchase",{transaction_id:'ead-order-'+id,value:Number(valor),currency:"BRL",items:[{item_id:slug,price:Number(valor),quantity:1}]});foi=true}
+    if(typeof plausible==="function"){plausible("ead_purchase");foi=true}
+    if(foi){try{localStorage.setItem(chave,'1')}catch(e){}}
+  }
   function fmt(v){return 'R$ '+Number(v).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
 
   window.addEventListener('pageshow',function(e){if(e.persisted)window.location.reload()});
@@ -172,7 +184,8 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
       +'<p style="font-size:14px;color:var(--mute);margin-bottom:16px">Pagamento instantâneo via PIX. Acesso liberado imediatamente após confirmação.</p>'
       +'<button class="btn-pay green" id="btnPix">Gerar PIX</button></div>'
       +'<div class="method-content" id="methodCard">'
-      +'<p style="font-size:14px;color:var(--mute);margin-bottom:16px">Pague com cartão de crédito na página segura do Asaas.</p>'
+      +'<p style="font-size:14px;color:var(--mute);margin-bottom:16px">Pague com cartão de crédito na página segura do Asaas. Depois de pagar, você volta para cá e o acesso é liberado na hora.</p>'
+      +'<div class="parcelas-campo" id="parcelasCampo"><label for="parcelasCartao">Parcelas sem juros</label><select id="parcelasCartao"></select></div>'
       +'<button class="btn-pay" id="btnCard">Pagar com cartão</button></div>'
       +'<div class="method-content" id="methodBoleto">'
       +'<p style="font-size:14px;color:var(--mute);margin-bottom:16px">O boleto abre na página segura do Asaas. O acesso ao curso é liberado quando o banco confirma o pagamento, em até 3 dias úteis.</p>'
@@ -191,6 +204,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
     });
 
 
+    pintaParcelas();
     // ── Cupom de desconto ──
     // A prévia só mostra o preço. Quem decide o valor cobrado é o servidor, que
     // recalcula o cupom no POST /checkout.
@@ -199,6 +213,17 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
     function esqueceCupom(){try{sessionStorage.removeItem('ead_cupom')}catch(e){}}
     function cupomMsg(txt,cls){var m=document.getElementById('cupomMsg');m.className='cupom-msg'+(cls?' '+cls:'');m.textContent=txt||''}
 
+    // Parcelas sem juros: o servidor manda as opções (mesma regra que confere no
+    // checkout, ead/asaas.js parcelasCartaoEad), já com o valor da parcela.
+    function pintaParcelas(){
+      var ops=(cupom&&cupom.parcelas_cartao)||c.parcelas_cartao||[];
+      var sel=document.getElementById('parcelasCartao'), atual=parseInt(sel.value,10)||1;
+      sel.innerHTML=ops.map(function(o){
+        return '<option value="'+o.parcelas+'"'+(o.parcelas===atual?' selected':'')+'>'
+          +(o.parcelas===1?'À vista: '+fmt(o.total):o.parcelas+'x de '+fmt(o.valorParcela)+' sem juros')+'</option>';
+      }).join('');
+      document.getElementById('parcelasCampo').style.display=ops.length>1?'block':'none';
+    }
     function pintaPreco(){
       var old=document.getElementById('priceOld'), now=document.getElementById('priceNow');
       var gratis=cupom&&cupom.valor_final===0;
@@ -208,6 +233,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
       now.textContent=gratis?'Grátis':fmt(valorAtual());
       document.getElementById('gratisBloco').style.display=gratis?'block':'none';
       document.getElementById('pagarBloco').style.display=gratis?'none':'block';
+      pintaParcelas();
     }
 
     function removeCupom(){
@@ -283,6 +309,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
       var b={courseSlug:slug,metodo:met};
       if(docAluno)b.cpfCnpj=docAluno;
       if(cupom)b.cupom=cupom.codigo;
+      if(met==='card')b.parcelas=parseInt(document.getElementById('parcelasCartao').value,10)||1;
       return JSON.stringify(b);
     }
 
@@ -334,7 +361,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
 
         // #58: o polling antigo so parava em 'aprovado'. Agora encerra tambem em
         // recusa, estorno e por tempo, e trata falha de rede sem acumular rejeicao.
-        var orderId=r.data.orderId, tentativas=0, MAX=360; // 360 x 5s = 30 min
+        var orderId=r.data.orderId, valorPago=valorAtual(), tentativas=0, MAX=600; // 600 x 3s = 30 min
         var st=document.getElementById('pixStatus');
         var poll=setInterval(function(){
           if(++tentativas>MAX){
@@ -348,8 +375,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
             .then(function(d){
               if(d.status==='aprovado'){
                 clearInterval(poll);esqueceCupom();
-                if(typeof gtag==="function")gtag("event","purchase",{currency:"BRL",transaction_id:orderId,event_category:"ead"});
-                if(typeof plausible==="function")plausible("ead_purchase");
+                registraCompra(orderId,valorPago);
                 st.className='status-msg success';
                 st.textContent='Pagamento confirmado! Redirecionando...';
                 setTimeout(function(){window.location.href='/ead/player/'+slug},1500);
@@ -362,7 +388,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 
               }
             })
             .catch(function(){ /* falha transitoria: proxima tentativa resolve */ });
-        },5000);
+        },3000); // 3 s: o servidor confere na API do Asaas se o webhook atrasar (meta: acesso em < 10 s)
       });
     });
 

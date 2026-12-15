@@ -65,6 +65,11 @@
 .ct-pix code{display:block;font-size:.72rem;background:#F4F6FA;padding:10px;word-break:break-all;cursor:pointer;margin:8px 0;text-align:left}
 .ct-ok{color:#15803d;font-weight:600}
 .ct-oculto{display:none}
+.ct-retorno{grid-column:1/-1;background:#fff;border:1px solid rgba(32,56,100,.14);border-left:4px solid #e0a800;border-radius:8px;padding:18px 20px;margin-bottom:6px}
+.ct-retorno.ok{border-left-color:#15803d}.ct-retorno.falha{border-left-color:#c81e1e}
+.ct-retorno h2{font-family:var(--ff-display,system-ui);font-size:1.15rem;color:#0b1730;margin-bottom:6px}
+.ct-retorno p{font-size:.95rem;color:#46577a;line-height:1.55;margin-bottom:6px}
+.ct-retorno .ct-btn{display:inline-block;width:auto;padding:12px 22px;margin:8px 10px 0 0}
 .ct-escopo{margin-top:14px;padding:12px 14px;border-left:3px solid #FE0000;background:#f4f6fa}
 .ct-escopo-tit{margin:0 0 6px;font-weight:700;font-size:14px}
 .ct-escopo ul{margin:0;padding-left:18px;font-size:14px;line-height:1.5;list-style:disc}
@@ -91,6 +96,7 @@
 </section>
 
 <main class="ct-main">
+  <div class="ct-retorno ct-oculto" id="retorno" aria-live="polite"></div>
   <div class="ct-aviso ct-oculto" id="avisoInativo">
     A contratação com pagamento pelo site está em fase final de liberação. Você já pode calcular o preço; para contratar agora,
     <a href="#" id="waAviso" target="_blank" rel="noopener">fale com a gente no WhatsApp</a>.
@@ -394,11 +400,66 @@
       fetch(API + '/pedido/' + d.pedidoId + '?t=' + encodeURIComponent(d.token)).then(function (r) { return r.json(); }).then(function (s) {
         if (s.status === 'aprovado') {
           clearInterval(poll);
+          registraCompra(s);
           $('resultado').innerHTML = '<p class="ct-ok">Pagamento confirmado!</p><p class="ct-pagto">O contrato preenchido foi enviado para o seu e-mail. A Anders Tech entra em contato em até 2 dias úteis para agendar o início.</p>';
         }
       }).catch(function () {});
-    }, 5000);
+    }, 3000);
   }
+  // GA4: purchase uma vez só por pedido, com o valor contratado e transaction_id igual
+  // à referência do pedido no Asaas. Só existe gtag depois do "sim" no aviso de cookies.
+  function registraCompra(s) {
+    var chave = 'at_compra_cons-pedido-' + s.pedido, foi = false;
+    try { if (localStorage.getItem(chave)) return; } catch (e) {}
+    if (typeof gtag === 'function') {
+      gtag('event', 'purchase', { transaction_id: 'cons-pedido-' + s.pedido, value: Number(s.valor), currency: 'BRL',
+        items: [{ item_id: 'consultoria', item_name: s.servico, price: Number(s.valor), quantity: 1 }] });
+      foi = true;
+    }
+    if (foi) { try { localStorage.setItem(chave, '1'); } catch (e) {} }
+  }
+
+  // Volta da fatura do Asaas (cartão e boleto): /contratar?pedido=N&t=<token>. O status
+  // vem do servidor, que confere a cobrança na API se o webhook ainda não chegou.
+  function mostrarRetorno(id, token) {
+    var box = $('retorno'), n = 0;
+    box.classList.remove('ct-oculto');
+    box.innerHTML = '<h2>Conferindo o seu pagamento…</h2><p>Isso leva alguns segundos.</p>';
+    function botao(href, txt) { return '<a class="ct-btn" href="' + href + '">' + txt + '</a>'; }
+    function consulta() {
+      fetch(API + '/pedido/' + encodeURIComponent(id) + '?t=' + encodeURIComponent(token)).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+        if (!s) { box.className = 'ct-retorno falha'; box.innerHTML = '<h2>Pedido não encontrado</h2><p>Confira o link do e-mail ou fale com a gente no WhatsApp.</p>'; return; }
+        var resumo = '<p>Pedido nº ' + s.pedido + ' · ' + s.servico + ' · ' + moeda(s.valor) + (s.parcelas > 1 ? ' em ' + s.parcelas + 'x' : '') + '</p>';
+        if (s.status === 'aprovado') {
+          registraCompra(s);
+          box.className = 'ct-retorno ok';
+          box.innerHTML = '<h2>Pagamento confirmado!</h2>' + resumo + '<p>O contrato preenchido foi enviado para o seu e-mail. A Anders Tech entra em contato em até 2 dias úteis para agendar o início.</p>';
+          return;
+        }
+        if (s.status === 'pendente' && s.recusado) {
+          box.className = 'ct-retorno falha';
+          box.innerHTML = '<h2>O cartão não foi aprovado</h2>' + resumo + '<p>Nenhum valor foi cobrado. Dá para tentar de novo com outro cartão na mesma página de pagamento.</p>' + (s.invoice_url ? botao(s.invoice_url, 'Tentar de novo') : '');
+        } else if (s.status === 'pendente' && s.metodo === 'boleto') {
+          box.className = 'ct-retorno';
+          box.innerHTML = '<h2>Boleto gerado</h2>' + resumo + '<p>O pagamento é confirmado quando o banco compensar o boleto, em até 3 dias úteis. O contrato chega no seu e-mail na hora.</p>' + (s.invoice_url ? botao(s.invoice_url, 'Ver o boleto') : '');
+        } else if (s.status === 'pendente') {
+          box.className = 'ct-retorno';
+          box.innerHTML = '<h2>Confirmando o pagamento…</h2>' + resumo + '<p>Esta mensagem atualiza sozinha assim que o Asaas confirmar.</p>';
+        } else {
+          box.className = 'ct-retorno falha';
+          box.innerHTML = '<h2>Esta cobrança não está mais ativa</h2>' + resumo + '<p>O pedido está ' + s.status + '. Para contratar de novo, refaça o pedido abaixo ou fale com a gente no WhatsApp.</p>';
+          return;
+        }
+        if (++n < 160) setTimeout(consulta, n < 40 ? 3000 : 15000);
+      }).catch(function () { if (++n < 160) setTimeout(consulta, 5000); });
+    }
+    consulta();
+  }
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('pedido') && q.get('t')) mostrarRetorno(q.get('pedido'), q.get('t'));
+  })();
+
   function btnContratarOcultar() { $('btnContratar').classList.add('ct-oculto'); $('aceite').disabled = true; }
 
   fetch(API + '/catalogo').then(function (r) { return r.json(); }).then(function (d) {
