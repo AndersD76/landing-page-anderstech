@@ -1008,6 +1008,23 @@ app.get('/cases/:slug', async (req, res) => {
   }
 });
 
+// /apresentacao/<slug> — apresentação de projeto para um cliente, em formato de stories
+// (uma tela por vez, palco de tamanho fixo que escala). Sai como está, sem o injectShared:
+// nav, footer, FAB e barra fixa quebrariam o palco. É para quem recebeu o link, não
+// para busca: noindex no cabeçalho e no HTML, fora do sitemap. Sem dado de cliente nem
+// preço (o gerador e test/apresentacoes.test.js recusam). A visita é contada pela
+// telemetry-client.js da própria página (page_view sem cookie, regra 7); o clique no
+// WhatsApp NÃO é: sem o aviso de cookies do inject, a fila de eventos fica parada. A
+// origem do clique chega pelo texto da mensagem ("Vim pela apresentação...").
+app.get('/apresentacao/:slug', (req, res) => {
+  const slug = String(req.params.slug || '');
+  if (!/^[a-z0-9-]{3,60}$/.test(slug)) return send404(res);
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  res.sendFile(`${slug}.html`, { root: join(__dirname, 'apresentacoes'), maxAge: '5m' }, (err) => {
+    if (err && !res.headersSent) send404(res);
+  });
+});
+
 app.use(portalRouter);
 app.use(eadRouter);
 app.use(consultoriaRouter);
